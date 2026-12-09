@@ -57,6 +57,16 @@ export const config = {
   pushChannel: str("PUSH_CHANNEL", "none"),
   telegramBotToken: str("TELEGRAM_BOT_TOKEN"),
   telegramChatId: str("TELEGRAM_CHAT_ID"),
+  telegramTopicMap: (() => {
+    const raw = str("TELEGRAM_TOPIC_MAP");
+    const out: Record<string, number> = {};
+    for (const part of raw.split(",")) {
+      const [k, v] = part.split(":").map((x) => x.trim());
+      const id = Number(v);
+      if (k && Number.isInteger(id) && id > 0) out[k] = id;
+    }
+    return out;
+  })(),
   telegramApiBase: str("TELEGRAM_API_BASE", "https://api.telegram.org"),
   telegramProxy: str("TELEGRAM_PROXY"),
 

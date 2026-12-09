@@ -75,7 +75,7 @@ import {
 import type { RawItem } from "./collectors/types.ts";
 import { formatDigestText, lastDigests, runDaily, runWeekly } from "./digest.ts";
 import { buildHotReport, sourceQuality } from "./hot.ts";
-import { sendTelegram } from "./telegram.ts";
+import { resolveTelegramTopicId, sendTelegram } from "./telegram.ts";
 import {
   DEFAULT_SETTINGS,
   passesPushFilters,
@@ -3048,7 +3048,7 @@ const fetchLimit = Math.min(Math.max(offset + limit * 3, 240), 600);
     if (!pushEnabled || config.pushChannel !== "telegram" || !config.telegramBotToken || !config.telegramChatId) {
       return c.json({ error: "Telegram 推送未启用或缺少凭据" }, 400);
     }
-    await sendTelegram("🛰 Тестовое сообщение Freebie Radar · " + new Date().toLocaleString("ru-RU"));
+    await sendTelegram("🛰 Тестовое сообщение Freebie Radar · " + new Date().toLocaleString("ru-RU"), resolveTelegramTopicId("other"));
     return c.json({ ok: true });
   });
 

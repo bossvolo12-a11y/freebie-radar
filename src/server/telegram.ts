@@ -11,6 +11,7 @@ async function proxyFetch(proxy: string) {
 export type TelegramTarget = {
   botToken: string;
   chatId: string;
+  threadId?: number;
   apiBase?: string;
   proxy?: string;
 };
@@ -46,14 +47,18 @@ export function isPermanentTelegramError(err: unknown): boolean {
 export async function sendTelegramWith(target: TelegramTarget, text: string): Promise<void> {
   const base = (target.apiBase ?? config.telegramApiBase).replace(/\/+$/, "");
   const url = base + "/bot" + target.botToken + "/sendMessage";
+  const payload: Record<string, unknown> = {
+    chat_id: target.chatId,
+    text,
+    disable_web_page_preview: true,
+  };
+  if (typeof target.threadId === "number" && target.threadId > 0) {
+    payload.message_thread_id = target.threadId;
+  }
   const init: RequestInit & { dispatcher?: unknown } = {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      chat_id: target.chatId,
-      text,
-      disable_web_page_preview: true,
-    }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(15_000),
   };
   const proxy = target.proxy ?? config.telegramProxy;
@@ -70,9 +75,31 @@ export async function sendTelegramWith(target: TelegramTarget, text: string): Pr
   if (!res.ok) throw new TelegramHttpError(res.status, "Telegram HTTP " + res.status + " " + (await res.text()).slice(0, 150));
 }
 
-export async function sendTelegram(text: string): Promise<void> {
+const TOPIC_BUCKET_BY_CATEGORY: Record<string, string> = {
+  game: "game",
+  ai: "ai",
+  software: "dev",
+  dev: "dev",
+  opensource: "dev",
+  design: "dev",
+  security: "dev",
+  cloud: "cloud",
+  vps: "cloud",
+  domain: "cloud",
+};
+
+export function resolveTelegramTopicId(category?: string | null): number | undefined {
+  const map = config.telegramTopicMap;
+  if (!map || Object.keys(map).length === 0) return undefined;
+  const cat = (category ?? "").trim().toLowerCase();
+  if (cat && map[cat]) return map[cat];
+  const bucket = cat ? (TOPIC_BUCKET_BY_CATEGORY[cat] ?? "other") : "other";
+  return map[bucket] ?? map.other;
+}
+
+export async function sendTelegram(text: string, threadId?: number): Promise<void> {
   await sendTelegramWith(
-    { botToken: config.telegramBotToken, chatId: config.telegramChatId },
+    { botToken: config.telegramBotToken, chatId: config.telegramChatId, threadId },
     text,
   );
 }

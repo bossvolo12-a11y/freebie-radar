@@ -8,7 +8,7 @@ import { getAiSettings } from "./enrich/ai-settings.ts";
 import { KIND_LABEL, type ContentKind } from "./enrich/kind.ts";
 import { OBTAIN_LABEL } from "./enrich/obtain.ts";
 import { isBlocked, loadActiveBlockRules } from "./enrich/blocklist.ts";
-import { isPermanentTelegramError, sendTelegram } from "./telegram.ts";
+import { isPermanentTelegramError, resolveTelegramTopicId, sendTelegram } from "./telegram.ts";
 import type { FreshItem } from "./collectors/index.ts";
 import { CATEGORY_SET, KIND_ORDER, OBTAIN_SET } from "../shared/taxonomy.ts";
 
@@ -1241,7 +1241,7 @@ export async function pushInstant(sourceId: string, fresh: FreshItem[]): Promise
     const lines = [prefix + reason, "", ...itemBlock(sourceId, it, s, undefined, subHits)];
     const text = lines.join("\n");
     try {
-      await sendTelegram(text);
+      await sendTelegram(text, resolveTelegramTopicId(it.category));
       const now = new Date().toISOString();
       run("UPDATE items SET pushed_at = ?, title_key = ? WHERE id = ?", now, titleKey(it.title), it.id);
       logPush("instant", [it.id], text, 1, true, null, reason);
@@ -1468,21 +1468,31 @@ status: string;
   const discarded = rawTake.filter((q) => !takeIds.has(q.id)).map((q) => q.id);
   if (discarded.length) removePending(discarded);
   if (!take.length) return 0;
+  const topicGroups = new Map<number, typeof take>();
+  for (const q of take) {
+    const tid = resolveTelegramTopicId(q.item.category) ?? 0;
+    const arr = topicGroups.get(tid);
+    if (arr) arr.push(q);
+    else topicGroups.set(tid, [q]);
+  }
+  let sentCount = 0;
+  let totalSegments = 0;
+  for (const [threadNum, groupTake] of topicGroups.entries()) {
+    const threadId = threadNum > 0 ? threadNum : undefined;
   // 每条条目先渲染成一块独立正文；路由头属于它下面那一条，切段时不能被切开
-  const rendered: BatchSegmentItem[] = take.map((q, i) => {
+  const rendered: BatchSegmentItem[] = groupTake.map((q, i) => {
     const lines: string[] = [];
     if (hasRoutes && q.route) lines.push(`[${q.route.header || q.route.name}]`);
     lines.push(...itemBlock(q.sourceId, q.item, s, i + 1, q.subHits ?? []));
     return { id: q.id, text: lines.join("\n") };
   });
   const batchTitle = s.customHeader
-    ? `${s.customHeader} · Сводка (${take.length})`
-    : `📦 Новые находки (${take.length})`;
+    ? `${s.customHeader} · Сводка (${groupTake.length})`
+    : `📦 Новые находки (${groupTake.length})`;
   // 按条目边界切段（一段 ≤ MAX_MESSAGE_CHARS）：只有一段时与旧行为逐字节一致
   const segments = splitBatchIntoSegments(batchTitle, rendered, MAX_MESSAGE_CHARS);
-  const byId = new Map(take.map((q) => [q.id, q]));
-
-  let sentCount = 0;
+  totalSegments += segments.length;
+  const byId = new Map(groupTake.map((q) => [q.id, q]));
   for (const [index, segment] of segments.entries()) {
     const segmentItems = segment.itemIds.map((id) => byId.get(id)!);
     const segmentIds = segmentItems.map((q) => q.id);
@@ -1494,7 +1504,7 @@ status: string;
       );
     }
     try {
-      await sendTelegram(segment.text);
+      await sendTelegram(segment.text, threadId);
       const now = new Date().toISOString();
       // 发送成功后**立刻**落库（同一个事务）：删待发行 + 删认领 + 标记 pushed_at，只针对**本段**的条目。
       // 崩溃窗口 = 「fetch 返回」到「事务提交」之间，已经压到最小；
@@ -1533,9 +1543,10 @@ status: string;
       queue.unshift(...segmentItems.filter((q) => retryable.has(q.id)));
     }
   }
+  }
 
   if (sentCount) {
-    console.log("[push] 攒批推送 " + sentCount + " 条" + (segments.length > 1 ? "（分 " + segments.length + " 段）" : ""));
+    console.log("[push] 攒批推送 " + sentCount + " 条" + (totalSegments > 1 ? "（分 " + totalSegments + " 段）" : ""));
   }
   return sentCount;
 }
