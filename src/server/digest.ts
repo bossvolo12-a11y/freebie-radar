@@ -85,7 +85,7 @@ export function pickDaily(date = new Date(), topN = config.dailyTopN): DigestIte
   const rows = all<DigestItem>(
     "SELECT id, source_id, title, url, url_key AS urlKey, category, kind, score, expires_at, published_at, price, is_free, obtain, ai, codes FROM items WHERE status = 'active' AND COALESCE(published_at, first_seen_at) >= ? AND (expires_at IS NULL OR expires_at > ?)" +
       hiddenCategoryFilter(hidden) +
-      " ORDER BY score DESC, COALESCE(publisheed_at, first_seen_at) DESC LIMIT 400",
+      " ORDER BY score DESC, COALESCE(published_at, first_seen_at) DESC LIMIT 400",
     lookback,
     now,
     ...hidden,
@@ -96,7 +96,7 @@ export function pickDaily(date = new Date(), topN = config.dailyTopN): DigestIte
   const settings = getPushSettings();
   const aiKeepMap = new Map<number, boolean | null>();
   const fresh = rows.filter((r) => {
-    if (pushed.ids.has(rid) || isBlocked(r, rules)) return false;
+    if (pushed.ids.has(r.id) || isBlocked(r, rules)) return false;
     let codes: string[] = [];
     try { codes = JSON.parse(r.codes ?? '[]') as string[]; } catch { codes = []; }
     let aiKeep: boolean | null = null;
