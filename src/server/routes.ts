@@ -3048,7 +3048,7 @@ const fetchLimit = Math.min(Math.max(offset + limit * 3, 240), 600);
     if (!pushEnabled || config.pushChannel !== "telegram" || !config.telegramBotToken || !config.telegramChatId) {
       return c.json({ error: "Telegram 推送未启用或缺少凭据" }, 400);
     }
-    await sendTelegram("🛰 资源雷达测试消息 · " + new Date().toLocaleString("zh-CN"));
+    await sendTelegram("🛰 Тестовое сообщение Freebie Radar · " + new Date().toLocaleString("ru-RU"));
     return c.json({ ok: true });
   });
 
