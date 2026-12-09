@@ -78,6 +78,8 @@ export async function sendTelegramWith(target: TelegramTarget, text: string): Pr
 const TOPIC_BUCKET_BY_CATEGORY: Record<string, string> = {
   game: "game",
   ai: "ai",
+  news: "news",
+  tech: "news",
   software: "dev",
   dev: "dev",
   opensource: "dev",
