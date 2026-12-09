@@ -85,7 +85,7 @@ export function pickDaily(date = new Date(), topN = config.dailyTopN): DigestIte
   const rows = all<DigestItem>(
     "SELECT id, source_id, title, url, url_key AS urlKey, category, kind, score, expires_at, published_at, price, is_free, obtain, ai, codes FROM items WHERE status = 'active' AND COALESCE(published_at, first_seen_at) >= ? AND (expires_at IS NULL OR expires_at > ?)" +
       hiddenCategoryFilter(hidden) +
-      " ORDER BY score DESC, COALESCE(published_at, first_seen_at) DESC LIMIT 400",
+      " ORDER BY score DESC, COALESCE(publisheed_at, first_seen_at) DESC LIMIT 400",
     lookback,
     now,
     ...hidden,
@@ -96,7 +96,7 @@ export function pickDaily(date = new Date(), topN = config.dailyTopN): DigestIte
   const settings = getPushSettings();
   const aiKeepMap = new Map<number, boolean | null>();
   const fresh = rows.filter((r) => {
-    if (pushed.ids.has(r.id) || isBlocked(r, rules)) return false;
+    if (pushed.ids.has(rid) || isBlocked(r, rules)) return false;
     let codes: string[] = [];
     try { codes = JSON.parse(r.codes ?? '[]') as string[]; } catch { codes = []; }
     let aiKeep: boolean | null = null;
@@ -137,17 +137,17 @@ function daysLeft(iso: string | null): string | null {
   if (!iso) return null;
   const d = Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
   if (Number.isNaN(d)) return null;
-  if (d < 0) return "已过期";
-  if (d === 0) return "今天截止";
-  return d + " 天后截止";
+  if (d < 0) return "Истекло";
+  if (d === 0) return "Заканчивается сегодня";
+  return "Осталось " + d + " дн.";
 }
 
 export function formatDigest(items: DigestItem[], date = new Date()): string {
-  const label = date.getMonth() + 1 + "月" + date.getDate() + "日";
-  if (!items.length) return "🛰 资源雷达 · " + label + "\n\n今天没有新的可领资源，明天见。";
-  const lines = ["🛰 资源雷达 · " + label + " 精选 " + items.length + " 条", ""];
+  const label = date.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+  if (!items.length) return "🛰 Freebie Radar · " + label + "\n\nСегодня новых раздач нет.";
+  const lines = ["🛰 Freebie Radar · Дайджест за " + label + " (" + items.length + ")", ""];
   items.forEach((it, i) => {
-    const cat = it.category ? (CATEGORY_LABEL[it.category as keyof typeof CATEGORY_LABEL] ?? it.category) : "其它";
+    const cat = it.category ? (CATEGORY_LABEL[it.category as keyof typeof CATEGORY_LABEL] ?? it.category) : "Другое";
     const kindTag = it.kind && it.kind !== "freebie" && it.kind !== "noise" ? KIND_LABEL[it.kind as ContentKind] : null;
     const exp = daysLeft(it.expires_at);
     const meta = [sourceLabel(it.source_id), kindTag, cat, exp].filter(Boolean).join(" · ");
@@ -156,7 +156,7 @@ export function formatDigest(items: DigestItem[], date = new Date()): string {
     lines.push("   " + it.url);
     lines.push("");
   });
-  lines.push("来源：资源雷达多源聚合");
+  lines.push("Источник: Freebie Radar");
   return lines.join("\n");
 }
 
@@ -351,8 +351,8 @@ export function formatWeekly(
   const range = parsed
     ? shortDate(parsed.start) + " ~ " + shortDate(parsed.end)
     : shortDate(dayKey(start)) + " ~ " + shortDate(dayKey(end));
-  const head = "🛰 资源雷达 · 本周精选（" + range + "）";
-  if (!items.length) return head + "\n\n这一周没有新的可领资源，下周见。";
+  const head = "🛰 Freebie Radar · Подборка недели (" + range + ")";
+  if (!items.length) return head + "\n\nНа этой неделе новых раздач не найдено.";
 
   // 热词也要过公开视图的口径：周报会被贴到公开站和 Telegram 频道，不能出现网盘/网课的标题词。
   // 重拼历史周报时用存档热词（没有就干脆不写这一行），绝不取响应时刻的数据。

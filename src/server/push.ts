@@ -144,9 +144,9 @@ export const DEFAULT_SETTINGS: PushSettings = {
   webhookUrl: "",
   webhookSecret: "",
   quietAction: "batch",
-  timezone: "Asia/Shanghai",
+  timezone: "Europe/Moscow",
   maxAgeHours: 72,
-  langMode: "all",
+  langMode: "en",
   sourceMode: "all",
   sourceIds: [],
   includePrice: true,
@@ -433,6 +433,8 @@ export function freshEnoughForPush(
 
 export type FilterRejectReason = "stale" | "source" | "lang" | "kind" | "category" | "price" | "ai" | "obtain" | "route";
 
+const CHINA_ONLY_RE = /\b(?:china\s*only|cn\s*only|only\s*in\s*china|mainland\s*china|china[-\s]*exclusive)\b|ä»…é™ä¸­å›½|é™ä¸­å›½|ä¸­å›½å¤§é™†|å¤§é™†ä¸“äº«/i;
+
 export function checkPushFilter(
   item: {
     sourceId?: string;
@@ -452,6 +454,7 @@ export function checkPushFilter(
 ): FilterRejectReason | null {
   if (!freshEnoughForPush(item.publishedAt, s.maxAgeHours)) return "stale";
   if (!sourceAllowed(item.sourceId, s)) return "source";
+  if (CHINA_ONLY_RE.test(item.title + " " + (item.summary ?? ""))) return "lang";
   if (!langAllowed(item, s)) return "lang";
   if (!aiAllowed(item, s)) return "ai";
 
@@ -495,10 +498,10 @@ function matchSubscriptions(item: { title: string; summary?: string | null }, ke
 }
 
 function fmtPrice(item: FreshItem): string | null {
-  if (item.isFree) return "å…è´¹";
+  if (item.isFree) return "Ğ‘ĞµÑĞ¿Ğ»Ğ°Ñ‚Ğ½Ğ¾";
   if (typeof item.price !== "number" || item.price <= 0) return null;
   const v = item.price < 1 ? "<1" : String(Math.round(item.price));
-  return "çº¦ Â¥" + v;
+  return "~Â¥" + v;
 }
 
 function fmtDeadline(item: FreshItem): string | null {
@@ -507,63 +510,80 @@ function fmtDeadline(item: FreshItem): string | null {
   if (Number.isNaN(t)) return null;
   const days = Math.ceil((t - Date.now()) / 86_400_000);
   if (days < 0) return null;
-  if (days === 0) return "ä»Šå¤©æˆªæ­¢";
-  if (days <= 14) return days + " å¤©åæˆªæ­¢";
+  if (days === 0) return "Ğ—Ğ°ĞºĞ°Ğ½Ñ‡Ğ¸Ğ²Ğ°ĞµÑ‚ÑÑ ÑĞµĞ³Ğ¾Ğ´Ğ½Ñ";
+  if (days <= 14) return "ĞÑÑ‚Ğ°Ğ»Ğ¾ÑÑŒ " + days + " Ğ´Ğ½.";
   return null;
 }
 
+const KIND_LABEL_RU: Record<string, string> = {
+  freebie: "Ğ Ğ°Ğ·Ğ´Ğ°Ñ‡Ğ°",
+  deal: "Ğ¡ĞºĞ¸Ğ´ĞºĞ°",
+  opensource: "Open Source",
+  news: "ĞĞ¾Ğ²Ğ¾ÑÑ‚Ğ¸",
+  info: "Ğ˜Ğ½Ñ„Ğ¾",
+};
+
+const OBTAIN_LABEL_RU: Record<string, string> = {
+  free: "Ğ‘ĞµÑĞ¿Ğ»Ğ°Ñ‚Ğ½Ğ¾",
+  conditional: "Ğ¡ ÑƒÑĞ»Ğ¾Ğ²Ğ¸ĞµĞ¼",
+  lottery: "Ğ Ğ¾Ğ·Ñ‹Ğ³Ñ€Ñ‹Ñˆ",
+  trial: "Ğ¢Ñ€Ğ¸Ğ°Ğ»",
+  promo: "ĞŸÑ€Ğ¾Ğ¼Ğ¾",
+  paid: "ĞŸĞ»Ğ°Ñ‚Ğ½Ğ¾",
+};
+
 export const SOURCE_SHORT: Record<string, string> = {
-  "linuxdo-welfare": "LINUX DO ç¦åˆ©",
-  "linuxdo-resource": "LINUX DO èµ„æº",
-  "linuxdo-develop": "LINUX DO å¼€å‘è°ƒä¼˜",
-  "linuxdo-news": "LINUX DO å‰æ²¿å¿«è®¯",
-  "linuxdo-domestic": "LINUX DO å›½äº§æ›¿ä»£",
-  "tg-pan-yunpan": "TG ç½‘ç›˜èµ„æº",
-  "tg-pan-yiove": "TG Yiove èµ„æº",
-  "v2ex-free": "V2EX å…è´¹èµ é€",
-  "v2ex-deals": "V2EX ä¼˜æƒ ",
-  "v2ex-share": "V2EX åˆ†äº«",
-  "v2ex-promotions": "V2EX æ¨å¹¿",
-  "v2ex-cloud": "V2EX äº‘",
-  "xiaoheihe-search": "å°é»‘ç›’",
-  "zhihu-search": "çŸ¥ä¹",
-  "xhs-search": "å°çº¢ä¹¦",
+  "linuxdo-welfare": "LINUX DO",
+  "linuxdo-resource": "LINUX DO",
+  "linuxdo-develop": "LINUX DO Dev",
+  "linuxdo-news": "LINUX DO News",
+  "linuxdo-domestic": "LINUX DO",
+  "tg-pan-yunpan": "TG Yunpan",
+  "tg-pan-yiove": "TG Yiove",
+  "v2ex-free": "V2EX Free",
+  "v2ex-deals": "V2EX Deals",
+  "v2ex-share": "V2EX Share",
+  "v2ex-promotions": "V2EX Promo",
+  "v2ex-cloud": "V2EX Cloud",
+  "xiaoheihe-search": "Xiaoheihe",
+  "zhihu-search": "Zhihu",
+  "xhs-search": "Xiaohongshu",
   gamerpower: "GamerPower",
-  "epic-free": "Epic å–œåŠ ä¸€",
-  "steam-free": "Steam é™å…",
-  "gog-free": "GOG é™å…",
+  "epic-free": "Epic Games",
+  "steam-free": "Steam",
+  "gog-free": "GOG",
   "cheapshark-free": "CheapShark",
-  "rss-isthereanydeal": "ITAD å–œåŠ ä¸€",
+  "rss-isthereanydeal": "ITAD",
   "rss-indiegamebundles": "IndieGameBundles",
   "rss-ggdeals": "GG.deals",
-  "rss-reddit-freegames": "Reddit æ¸¸æˆ",
+  "rss-reddit-freegames": "Reddit FreeGames",
   "rss-reddit-freegamesonsteam": "Reddit Steam",
-  "rss-reddit-efreebies": "Reddit ç”µå­ç¦åˆ©",
+  "rss-reddit-efreebies": "Reddit eFreebies",
   "rss-reddit-gamedeals": "Reddit GameDeals",
   "rss-reddit-freebies": "Reddit Freebies",
-  "rss-reddit-apphookup": "AppHookup é™å…",
-  "rss-reddit-freeebooks": "Reddit ç”µå­ä¹¦",
-  "rss-reddit-googleplay": "GooglePlay é™å…",
-  "rss-keylol": "å…¶ä¹",
+  "rss-reddit-apphookup": "AppHookup",
+  "rss-reddit-freeebooks": "Reddit FreeEBOOKS",
+  "rss-reddit-googleplay": "Google Play",
+  "rss-keylol": "Keylol",
   "rss-slickdeals": "Slickdeals",
   "rss-heyitsfree": "HeyItsFree",
   "rss-freebieshark": "FreebieShark",
-  "rss-giveawayoftheday": "ä»Šæ—¥é™å…è½¯ä»¶",
+  "rss-giveawayoftheday": "GiveawayOfTheDay",
   "rss-vonbeau": "VonBeau",
   "rss-hip2save": "Hip2Save",
   "rss-ozbargain": "OzBargain",
   "rss-lowendbox": "LowEndBox",
-  "rss-iplaysoft": "å¼‚æ¬¡å…ƒè½¯ä»¶",
-  "tg-freegames": "TG æ¸¸æˆæƒ…æŠ¥",
-  "tg-cn-deals": "TG ä¸­æ–‡ç¾Šæ¯›",
-  "bsky-gamedeals": "Bluesky æ¸¸æˆ",
-  "bsky-plugins": "Bluesky æ’ä»¶",
+  "rss-iplaysoft": "iPlaySoft",
+  "tg-freegames": "TG Game News",
+  "tg-cn-deals": "TG CN Deals",
+  "bsky-gamedeals": "Bluesky GameDeals",
+  "bsky-plugins": "Bluesky Plugins",
   "rss-nodeseek": "NodeSeek",
-  "rss-sharewareonsale": "æ­£ç‰ˆé™å…",
-  "rss-tickcoupon": "ç»ˆèº«é™å…",
-  "rss-fuliba": "ç¦åˆ©å§",
-  "rss-52pojie": "å¾çˆ±ç ´è§£",
-  "rss-smzdm": "ä»€ä¹ˆå€¼å¾—ä¹°",
+  "rss-sharewareonsale": "SharewareOnSale",
+  "rss-tickcoupon": "TickCoupon",
+  "rss-fuliba": "Fuliba",
+  "rss-52pojie": "52pojie",
+  "rss-smzdm": "SMZDM",
   "github-free-for-dev": "GitHub",
 };
 
@@ -643,14 +663,14 @@ export function decide(item: FreshItem, s: PushSettings, subHits: string[], rout
     return { push: false, reason: "", urgent: false, route };
   }
   if (s.prioritizeSubscribed && subHits.length > 0) {
-    return { push: true, reason: routeTag + "è®¢é˜…å‘½ä¸­ï¼š" + subHits.join("/"), urgent: true, route };
+    return { push: true, reason: routeTag + "ĞŸĞ¾Ğ´Ğ¿Ğ¸ÑĞºĞ°: " + subHits.join("/"), urgent: true, route };
   }
-  if (s.instantOnCodes && item.codes.length > 0) return { push: true, reason: routeTag + "å«å…‘æ¢ç ", urgent: true, route };
+  if (s.instantOnCodes && item.codes.length > 0) return { push: true, reason: routeTag + "Ğ•ÑÑ‚ÑŒ ĞºĞ»ÑÑ‡/Ğ¿Ñ€Ğ¾Ğ¼Ğ¾ĞºĞ¾Ğ´", urgent: true, route };
   if (s.instantOnUrgent && URGENT.test(item.title) && item.score >= 40) {
-    return { push: true, reason: routeTag + "é™é‡/é™æ—¶", urgent: true, route };
+    return { push: true, reason: routeTag + "ĞĞ³Ñ€Ğ°Ğ½Ğ¸Ñ‡ĞµĞ½Ğ¾ Ğ¿Ğ¾ Ğ²Ñ€ĞµĞ¼ĞµĞ½Ğ¸", urgent: true, route };
   }
   const scoreGate = route ? Math.max(s.instantScore, route.minScore) : s.instantScore;
-  if (item.score >= scoreGate) return { push: true, reason: routeTag + "é«˜åˆ† " + Math.round(item.score), urgent: false, route };
+  if (item.score >= scoreGate) return { push: true, reason: routeTag + "Ğ’Ñ‹ÑĞ¾ĞºĞ¸Ğ¹ Ğ±Ğ°Ğ»Ğ» " + Math.round(item.score), urgent: false, route };
   return { push: false, reason: "", urgent: false, route };
 }
 
@@ -738,7 +758,7 @@ export function queueSize(): number {
 /**
  * é˜Ÿåˆ—è½åº“ï¼ˆè¡¨ `push_pending`ï¼Œè¿ç§» v35ï¼‰ã€‚
  *
- * ä»¥å‰ `queue` åªæ˜¯ä¸€ä¸ªå†…å­˜æ•°ç»„ + `slice(-200)`ï¼šè¿›ç¨‹é‡å¯å°±ä¸¢ï¼ˆç”¨æˆ·æ”¶ä¸åˆ°å·²æ‰¿è¯ºçš„æ¨é€ï¼‰ï¼Œ
+ * ä»¥å‰ `queue` åªæ˜¯ä¸€ä¸ªå†…å­˜æ•°ç»„é‡Œ spliceï¼‰ï¼šè·¨è¿›ç¨‹å…¥åº“ / å…³æ‰å†æ‰“å¼€æ¨é€æ—¶ï¼Œå†…å­˜é‚£ä»½å¯èƒ½æ˜¯ç©ºçš„
  * è¶…è¿‡ 200 æ¡é™é»˜æˆªæ–­ã€è¿æ—¥å¿—éƒ½æ²¡æœ‰ã€‚ç°åœ¨æ¯æ¡å…¥é˜Ÿéƒ½å†™ä¸€è¡Œï¼Œå¯åŠ¨æ—¶æŒ‰è¡Œæ¢å¤ã€‚
  *
  * ç²’åº¦è¯´æ˜ï¼šè¿™ä¸ªé˜Ÿåˆ—æ˜¯**å…¨å±€å¹¿æ’­**é˜Ÿåˆ—ï¼Œä¸€æ¡å…ƒç´  = ä¸€ä¸ªæ¡ç›®ï¼ˆ`enqueue` æŒ‰ item_id å»é‡ï¼‰ï¼Œ
@@ -778,832 +798,20 @@ function releaseClaims(itemIds: readonly number[]): void {
  *
  * - **å¯é‡è¯•**ï¼ˆç½‘ç»œé”™è¯¯ / AbortSignal è¶…æ—¶ / 5xx / 429 é™æµï¼‰ï¼šattempts + 1 å›é˜Ÿï¼Œ
  *   åˆ° MAX_SEND_ATTEMPTS åä¸å†é‡è¯•ï¼ˆgivenUpï¼‰ã€‚
- * - **æ°¸ä¹…å¤±è´¥**ï¼ˆ4xxï¼š400 æ–‡æœ¬è¶…é™ã€401 token å¤±æ•ˆã€403 bot è¢«è¸¢ã€404 chat ä¸å­˜åœ¨ï¼‰ï¼š
- *   **å®Œå…¨ä¸åŠ¨ attempts**ï¼Œåªè½ä¸€æ¡ push_permanent_failures æ ‡è®°ã€‚è¿™ç±»é”™è¯¯é‡è¯• 8 è½®ä¹Ÿä¸ä¼šå˜å¥½ï¼Œ
- *   ä»¥å‰è¿™ä¹ˆå¹²çš„ç»“æœæ˜¯ã€Œé…ç½®é”™äº†æ•´æ‰¹é™é»˜æ¶ˆå¤±ã€é¢æ¿ä¸Šä¸€åˆ‡æ­£å¸¸ã€ï¼Œç°åœ¨å®ƒä¼šè¢«ç®—è¿›
- *   pushPendingStats().permanentlyFailed å¹¶åœ¨æ¨é€é¢æ¿ä¸Šæ˜¾ç¤ºå‡ºæ¥ã€‚
- *
- * è¿”å›ã€Œè¿˜èƒ½ç»§ç»­é‡è¯•ã€çš„ item id é›†åˆï¼ˆæ°¸ä¹…å¤±è´¥ä¸å·²åˆ°ä¸Šé™çš„éƒ½ä¸åœ¨é‡Œé¢ï¼‰ã€‚
- */
-function markPendingFailure(itemIds: readonly number[], err: unknown): Set<number> {
-  const message = (err instanceof Error ? err.message : String(err)).slice(0, 300);
-  const permanent = isPermanentTelegramError(err);
-  const retryable = new Set<number>();
-  const now = new Date().toISOString();
-  tx(() => {
-    for (const itemId of itemIds) {
-      run("UPDATE push_pending SET last_error = ? WHERE item_id = ?", message, itemId);
-      if (permanent) {
-        run(
-          `INSERT INTO push_permanent_failures (item_id, error, failed_at) VALUES (?, ?, ?)
-           ON CONFLICT(item_id) DO UPDATE SET error = excluded.error, failed_at = excluded.failed_at`,
-          itemId,
-          message,
-          now,
-        );
-        continue;
-      }
-      run("UPDATE push_pending SET attempts = attempts + 1 WHERE item_id = ?", itemId);
-      const row = get<{ attempts: number }>("SELECT attempts FROM push_pending WHERE item_id = ?", itemId);
-      if ((row?.attempts ?? 0) < MAX_SEND_ATTEMPTS) retryable.add(itemId);
-    }
-  });
-  return retryable;
-}
-
-/**
- * å¯åŠ¨æ—¶ä»è¡¨é‡Œæ¢å¤æœªå‘é€é¡¹ã€‚å·²ç»é‡è¯•åˆ°ä¸Šé™çš„è¡Œç•™åœ¨è¡¨é‡Œï¼ˆå¸¦ last_errorï¼‰ä¾›æ’æŸ¥ï¼Œä½†ä¸å†å…¥é˜Ÿï¼›
- * æ°¸ä¹…å¤±è´¥ï¼ˆ4xxï¼‰çš„è¡ŒåŒæ ·ç•™åœ¨è¡¨é‡Œï¼Œåªæ˜¯æ°¸è¿œä¸å†è¿›å†…å­˜é˜Ÿåˆ—ã€‚
- * è¿”å›æ¢å¤æ¡æ•°ä¸ã€Œå·²æ”¾å¼ƒã€æ¡æ•°ã€‚
- */
-export function restorePending(): { restored: number; givenUp: number } {
-  const rows = all<{ item_id: number; source_id: string; payload: string; attempts: number }>(
-    `SELECT p.item_id, p.source_id, p.payload, p.attempts FROM push_pending p
-      WHERE NOT EXISTS (SELECT 1 FROM push_permanent_failures f WHERE f.item_id = p.item_id)
-      ORDER BY p.id ASC`,
-  );
-  const seen = new Set(queue.map((q) => q.id));
-  let restored = 0;
-  let givenUp = 0;
-  for (const row of rows) {
-    if (row.attempts >= MAX_SEND_ATTEMPTS) {
-      givenUp += 1;
-      continue;
-    }
-    if (seen.has(row.item_id)) continue;
-    try {
-      const parsed = JSON.parse(row.payload) as { item?: FreshItem; subHits?: string[]; route?: PushRoute | null; reason?: string };
-      if (!parsed?.item) throw new Error("payload ç¼ºå°‘ item");
-      seen.add(row.item_id);
-      queue.push({ id: row.item_id, sourceId: row.source_id, item: parsed.item, subHits: parsed.subHits, route: parsed.route ?? null, reason: parsed.reason });
-      restored += 1;
-    } catch (err) {
-      // åè¡Œç›´æ¥å‰”æ‰ï¼Œå¦åˆ™æ¯æ¬¡å¯åŠ¨éƒ½ä¼šå¡åœ¨å®ƒä¸Šé¢
-      console.error(`[push] push_pending ç¬¬ ${row.item_id} æ¡ payload æŸåï¼Œå·²åˆ é™¤:`, err instanceof Error ? err.message : String(err));
-      removePending([row.item_id]);
-    }
-  }
-  return { restored, givenUp };
-}
-
-/**
- * ä»åº“é‡Œã€ŒåŸå­è®¤é¢†ã€ä¸€æ‰¹å¾…å‘æ¡ç›®ã€‚
- *
- * å…³é”®ä¸€ï¼šå‡ºé˜Ÿå¿…é¡»è¯»åº“ï¼Œä¸èƒ½åªä¿¡å¯åŠ¨æ—¶è¯»è¿›å†…å­˜çš„é‚£ä¸€ä»½â€”â€”å¦åˆ™è¿›ç¨‹ A å…¥åº“ã€è¿›ç¨‹ B å¯åŠ¨å
- * ï¼ˆæˆ–æœ¬è¿›ç¨‹å…³æ‰æ¨é€å†æ‰“å¼€ï¼‰å†…å­˜é‡Œæ²¡æœ‰è¿™äº›è¡Œï¼Œå®é™…ä¸€æ¡éƒ½å‘ä¸å‡ºå»ã€‚
- *
- * å…³é”®äºŒï¼šå¿…é¡»æ˜¯åŸå­è®¤é¢†ã€‚åªåš SELECT çš„è¯ä¸¤ä¸ªè¿›ç¨‹èƒ½åŒæ—¶è¯»åˆ°åŒä¸€æ¡ã€å„å‘ä¸€æ¬¡ï¼›
- * è¿™é‡Œç”¨ä¸€æ¡ `INSERT â€¦ SELECT â€¦ ON CONFLICT DO UPDATE â€¦ RETURNING` å†™è®¤é¢†è¡¨ï¼š
- * åªè¦è®¤é¢†è¡Œä¸æ˜¯ã€Œæœ¬è¿›ç¨‹åˆšå†™çš„ã€ï¼Œå¦ä¸€ä¸ªè¿æ¥å°±é€‰ä¸åˆ°å®ƒã€‚ç§ŸæœŸï¼ˆCLAIM_TTL_MSï¼‰åˆ°æœŸå
- * å…è®¸è¢«é‡æ–°è®¤é¢†ï¼Œè¿›ç¨‹å´©æºƒä¸ä¼šç•™ä¸‹æ°¸ä¹…å¡ä½çš„è¡Œã€‚
- */
-export const PUSH_CLAIM_SQL = `INSERT INTO push_pending_claims (item_id, claimed_at, claimed_by)
-     SELECT p.item_id, ?, ? FROM push_pending p
-      WHERE p.attempts < ?
-        AND NOT EXISTS (
-          SELECT 1 FROM push_pending_claims c
-           WHERE c.item_id = p.item_id AND c.claimed_at > ?
-        )
-        AND NOT EXISTS (SELECT 1 FROM push_permanent_failures f WHERE f.item_id = p.item_id)
-      ORDER BY p.id ASC
-      LIMIT ?
-     ON CONFLICT(item_id) DO UPDATE SET claimed_at = excluded.claimed_at, claimed_by = excluded.claimed_by
-     RETURNING item_id`;
-
-function claimPending(limit: number): QueueItem[] {
-  if (limit <= 0) return [];
-  const now = new Date().toISOString();
-  const staleBefore = new Date(Date.now() - CLAIM_TTL_MS).toISOString();
-  const claimedIds = all<{ item_id: number }>(
-    PUSH_CLAIM_SQL,
-    now,
-    CLAIM_OWNER,
-    MAX_SEND_ATTEMPTS,
-    staleBefore,
-    limit,
-  ).map((row) => row.item_id);
-  if (!claimedIds.length) return [];
-  const rows = all<{ item_id: number; source_id: string; payload: string; attempts: number }>(
-    `SELECT item_id, source_id, payload, attempts FROM push_pending WHERE item_id IN (${claimedIds.map(() => "?").join(",")}) ORDER BY id ASC`,
-    ...claimedIds,
-  );
-  const claimed: QueueItem[] = [];
-  for (const row of rows) {
-    try {
-      const parsed = JSON.parse(row.payload) as { item?: FreshItem; subHits?: string[]; route?: PushRoute | null; reason?: string };
-      if (!parsed?.item) throw new Error("payload ç¼ºå°‘ item");
-      claimed.push({
-        id: row.item_id,
-        sourceId: row.source_id,
-        item: parsed.item,
-        subHits: parsed.subHits,
-        route: parsed.route ?? null,
-        reason: parsed.reason,
-      });
-    } catch (err) {
-      console.error(`[push] push_pending ç¬¬ ${row.item_id} æ¡ payload æŸåï¼Œå·²åˆ é™¤:`, err instanceof Error ? err.message : String(err));
-      removePending([row.item_id]);
-    }
-  }
-  if (claimed.length) {
-    // å†…å­˜é‡ŒåŒæ­¥æ‘˜æ‰ï¼Œé˜²æ­¢åŒä¸€æ‰¹åœ¨åˆ«çš„è·¯å¾„ä¸Šå†è¢«é€‰ä¸­
-    const ids = new Set(claimed.map((entry) => entry.id));
-    queue = queue.filter((entry) => !ids.has(entry.id));
-  }
-  return claimed;
-}
-/**
- * é˜Ÿåˆ—ä¸åº“é‡Œçš„å¾…å‘ / æ”¾å¼ƒ / æ°¸ä¹…å¤±è´¥æ•°é‡ï¼ˆé¢æ¿/æ’æŸ¥ç”¨ï¼‰ã€‚
- *
- * ä¸‰ä¸ªæ•°äº’ä¸é‡å ï¼š
- * - `pending`ï¼šè¿˜èƒ½å‘ï¼ˆattempts < ä¸Šé™ï¼Œä¸”æ²¡è¢«æ ‡æ°¸ä¹…å¤±è´¥ï¼‰â€”â€”é¢æ¿ä¸Šçš„ã€Œæ”’æ‰¹é˜Ÿåˆ—ã€ç”¨å®ƒï¼›
- * - `givenUp`ï¼šé‡è¯•åˆ°ä¸Šé™ï¼ˆå¯é‡è¯•ç±»é”™è¯¯ç´¯è®¡ MAX_SEND_ATTEMPTS æ¬¡ï¼‰åä¸å†å‘ï¼Œè¡Œç•™åœ¨è¡¨é‡Œä¾›æ’æŸ¥ï¼›
- * - `permanentlyFailed`ï¼š4xx è¿™ç±»é…ç½®æ€§é”™è¯¯ï¼Œä¸€æ¬¡éƒ½ä¸é‡è¯•ï¼Œè¡ŒåŒæ ·ç•™ç€å¸¦ last_errorã€‚
- * åä¸¤ä¸ªä»¥å‰æ²¡æœ‰ä»»ä½•å‡ºå£ï¼Œäºæ˜¯ã€Œé…ç½®é”™äº†æ•´æ‰¹å‘ä¸å‡ºå»ã€åœ¨é¢æ¿ä¸Šçœ‹èµ·æ¥ä¸€åˆ‡æ­£å¸¸ã€‚
- */
-export function pushPendingStats(): { pending: number; givenUp: number; permanentlyFailed: number } {
-  const live = "NOT EXISTS (SELECT 1 FROM push_permanent_failures f WHERE f.item_id = push_pending.item_id)";
-  const pending = get<{ n: number }>(`SELECT COUNT(*) AS n FROM push_pending WHERE attempts < ? AND ${live}`, MAX_SEND_ATTEMPTS)?.n ?? 0;
-  const givenUp = get<{ n: number }>(`SELECT COUNT(*) AS n FROM push_pending WHERE attempts >= ? AND ${live}`, MAX_SEND_ATTEMPTS)?.n ?? 0;
-  // åªæœ‰ push_pending é‡Œè¿˜æœ‰å¯¹åº”å¾…å‘è¡Œçš„æ‰ç®—ï¼šæ ‡è®°æ¯”å¾…å‘è¡Œæ´»å¾—ä¹…æ²¡æ„ä¹‰ï¼ˆremovePending ä¼šæŠŠä¸¤è€…ä¸€èµ·åˆ ï¼‰
-  const permanentlyFailed =
-    get<{ n: number }>(
-      `SELECT COUNT(*) AS n FROM push_permanent_failures f
-        WHERE EXISTS (SELECT 1 FROM push_pending p WHERE p.item_id = f.item_id)`,
-    )?.n ?? 0;
-  return { pending, givenUp, permanentlyFailed };
-}
-
-/**
- * æ¢å¤ç”¨ï¼šæ¸…ç©ºå†…å­˜é˜Ÿåˆ—ï¼ˆæ¨¡æ‹Ÿè¿›ç¨‹é‡å¯ï¼‰ï¼Œä¸åŠ¨æ•°æ®åº“ã€‚
- *
- * å®šæ—¶å™¨ä¸è°ƒåº¦æ ‡å¿—ä¸€èµ·æ¸…æ‰ï¼šåªæ¸… `queue` ä¼šæŠŠä¸Šä¸€è½®æµ‹è¯•æŒ‚çš„ flush å®šæ—¶å™¨ç•™åˆ°ä¸‹ä¸€è½®ï¼Œ
- * å®šæ—¶å™¨åˆ°ç‚¹åç”¨æ–°çš„ç”¨ä¾‹çŠ¶æ€å†å‘ä¸€æ¬¡ï¼Œè·¨ç”¨ä¾‹ä¸²å‘³ä¸”éš¾æŸ¥ã€‚
- */
-export function resetPushQueueForTests(): void {
-  queue = [];
-  if (flushTimer) {
-    clearTimeout(flushTimer);
-    flushTimer = null;
-  }
-  schedulerStarted = false;
-}
-
-function trimQueue(): void {
-  if (queue.length <= QUEUE_LIMIT) return;
-  const dropCount = queue.length - QUEUE_LIMIT;
-  // ä¸¢æœ€æ—§çš„ï¼šæ–°æ¡ç›®æ›´å¯èƒ½è¿˜å€¼å¾—æ¨ï¼ˆåè°ƒè€…ç¡®è®¤ï¼‰
-  const dropped: QueueItem[] = queue.splice(0, dropCount);
-  removePending(dropped.map((entry) => entry.id));
-  console.warn(
-    `[push] æ”’æ‰¹é˜Ÿåˆ—è¶…è¿‡ä¸Šé™ ${QUEUE_LIMIT}ï¼Œä¸¢å¼ƒæœ€æ—§çš„ ${dropCount} æ¡ï¼ˆåŸå› ï¼šæ”’æ‰¹çª—å£å†…æ¶ˆåŒ–ä¸å®Œï¼›` +
-      `å¯è°ƒå¤§ maxPerBatch / maxPerHour æˆ–ç¼©çŸ­ batchIntervalMinï¼‰`,
-  );
-}
-
-/** å…¥é˜Ÿï¼ˆå¯¼å‡ºä¾›æµ‹è¯•ä¸è¿ç»´æ’æŸ¥ä½¿ç”¨ï¼‰ï¼šå…ˆå»é‡è½åº“ï¼Œå†è¿›å†…å­˜é˜Ÿåˆ—ï¼Œæœ€åæŒ‰ä¸Šé™è£æ‰æœ€æ—§çš„ã€‚ */
-export function enqueue(entries: QueueItem[]): void {
-  const seen = new Set(queue.map((q) => q.id));
-  const added: QueueItem[] = [];
-  for (const e of entries) {
-    if (seen.has(e.id)) continue;
-    seen.add(e.id);
-    added.push(e);
-  }
-  if (added.length) {
-    // å…ˆè½åº“å†è¿›å†…å­˜ï¼šè½åº“å¤±è´¥çš„æ¡ç›®å®å¯ä¸å‘ï¼Œä¹Ÿä¸èƒ½å‡ºç°ã€Œå‘äº†ä½†æ²¡è®°å½•ã€/ã€Œé‡å¯åé‡å¤å‘ã€
-    tx(() => {
-      for (const entry of added) insertPending(entry);
-    });
-    queue.push(...added);
-    trimQueue();
-  }
-  // å…¥é˜Ÿå³ç¡®ä¿æœ‰å®šæ—¶å™¨åœ¨è·‘ï¼šå¦åˆ™æ”’æ‰¹å…³é—­åå†æ‰“å¼€ã€æˆ–è°ƒåº¦å™¨æ™šäºå…¥é˜Ÿå¯åŠ¨æ—¶ï¼Œé˜Ÿåˆ—ä¼šä¸€ç›´èººç€
-  scheduleFlush();
-}
-
-function scheduleFlush(): void {
-  if (flushTimer) return;
-  const s = getPushSettings();
-  if (!s.enabled || !pushEnabled || s.batchIntervalMin <= 0) return;
-  flushTimer = setTimeout(() => {
-    flushTimer = null;
-    // å®šæ—¶å™¨æ˜¯ `void` è°ƒç”¨çš„ï¼Œæ²¡æœ‰åœ°æ–¹æ¥ä½ rejectionï¼šè¿™é‡Œæ¼æ‰ä¸€ä¸ª catchï¼Œ
-    // è®¤é¢†ä¹‹åçš„äºŒæ¬¡å›æŸ¥ / AI å»é‡æŠ›é”™å°±ä¼šå˜æˆ unhandledRejection æŠŠæ•´ä¸ªè¿›ç¨‹å¸¦èµ°ã€‚
-    void flushBatch()
-      .catch((err: unknown) => {
-        console.error("[push] æ”’æ‰¹å†²åˆ·å¼‚å¸¸:", err instanceof Error ? err.message : String(err));
-      })
-      .finally(() => {
-        scheduleFlush();
-      });
-  }, s.batchIntervalMin * 60_000);
-  flushTimer.unref?.();
-}
-
-function rescheduleFlush(): void {
-  if (flushTimer) {
-    clearTimeout(flushTimer);
-    flushTimer = null;
-  }
-  scheduleFlush();
-}
-
-export function startPushScheduler(): void {
-  schedulerStarted = true;
-  const s = getPushSettings();
-  if (!s.enabled || !pushEnabled) return;
-  // å…ˆæŠŠä¸Šæ¬¡è¿›ç¨‹ç•™ä¸‹çš„æœªå‘é€é¡¹è¯»å›æ¥ï¼Œå†æ’å®šæ—¶å™¨ï¼šå¦åˆ™é‡å¯ç­‰äºæŠŠé˜Ÿåˆ—ä¸¢äº†
-  const { restored, givenUp } = restorePending();
-  if (restored) console.log(`[push] ä» push_pending æ¢å¤ ${restored} æ¡å¾…å‘æ¡ç›®`);
-  if (givenUp) console.log(`[push] ${givenUp} æ¡å·²è¶…è¿‡é‡è¯•ä¸Šé™ï¼ˆ${MAX_SEND_ATTEMPTS} æ¬¡ï¼‰ï¼Œä¿ç•™åœ¨ push_pending ä¾›æ’æŸ¥ï¼Œä¸å†å‘é€`);
-  scheduleFlush();
-  console.log("[push] æ”’æ‰¹è°ƒåº¦å·²å¯åŠ¨ï¼Œé—´éš” " + s.batchIntervalMin + " åˆ†é’Ÿ");
-}
-
-/* ------------------------------------------------------------------ *
- * æ¶ˆæ¯ç»„è£…
- * ------------------------------------------------------------------ */
-
-export function parseAiMeta(aiRaw: string | null): { aiKeep: boolean | null; aiReason: string | null } {
-  if (!aiRaw) return { aiKeep: null, aiReason: null };
-  try {
-    const parsed = JSON.parse(aiRaw) as { keep?: boolean; reason?: string };
-    return {
-      aiKeep: typeof parsed.keep === "boolean" ? parsed.keep : null,
-      aiReason: typeof parsed.reason === "string" && parsed.reason.trim() ? parsed.reason.trim() : null,
-    };
-  } catch {
-    return { aiKeep: null, aiReason: null };
-  }
-}
-
-export function itemBlock(sourceId: string, it: FreshItem, s: PushSettings, seq?: number, subHits: string[] = []): string[] {
-  const lines: string[] = [];
-  const prefix = seq === undefined ? "" : seq + ". ";
-  const meta: string[] = [sourceLabel(sourceId)];
-  const kindTag = it.kind && it.kind !== "freebie" && it.kind !== "noise" ? KIND_LABEL[it.kind as ContentKind] : null;
-  if (kindTag) meta.push(kindTag);
-  const price = s.includePrice ? fmtPrice(it) : null;
-  if (price) meta.push(price);
-  if (s.includeObtain && it.obtain && it.obtain !== "free") {
-    meta.push(OBTAIN_LABEL[it.obtain as keyof typeof OBTAIN_LABEL] ?? it.obtain);
-  }
-  if (s.includeDeadline) {
-    const dl = fmtDeadline(it);
-    if (dl) meta.push(dl);
-  }
-  if (subHits.length) meta.push("è®¢é˜…ï¼š" + subHits.join("/"));
-  if (detectLang(it.title) === "en" && s.langMode === "all") meta.push("EN");
-  if (s.includeScore && it.score) meta.push(Math.round(it.score) + " åˆ†");
-
-  lines.push(prefix + it.title.slice(0, 110));
-  lines.push("   " + meta.join(" Â· "));
-  if (s.includeAiReason && it.aiReason) lines.push("   ğŸ’¡ " + it.aiReason);
-  if (it.codes.length) lines.push("   ç ï¼š" + it.codes.join(" / "));
-  lines.push("   " + it.url);
-  return lines;
-}
-
-/**
- * Telegram ä¸€æ¡æ¶ˆæ¯çš„ç¡¬ä¸Šé™æ˜¯ 4096ï¼ˆæŒ‰ UTF-16 é•¿åº¦ç®—ï¼Œ`.length` åªä¼šåå¤§ä¸ä¼šåå°ï¼‰ã€‚
- * è¿™é‡ŒæŒ‰ 4000 åˆ‡ï¼Œç•™å‡ åä¸ªå­—ç¬¦çš„ä½™é‡é¿å…è¸©è¾¹ç•Œã€‚
- */
-export const MAX_MESSAGE_CHARS = 4000;
-
-/**
- * ç»­æ®µæ ‡é¢˜çš„å®½åº¦ä¸Šç•Œï¼ˆå½¢å¦‚ `ğŸ“¦ ç»­ 12/34`ï¼‰ã€‚
- * æ‰“åŒ…æ—¶æŒ‰å®ƒé¢„ç•™ï¼Œæœ€ç»ˆæ ‡é¢˜ä¸€å®šä¸ä¼šæ›´å®½ï¼Œæ‰€ä»¥é‡å‡ºæ¥çš„æ®µé•¿å°±æ˜¯çœŸå®æ®µé•¿çš„ä¸Šç•Œã€‚
- */
-const SEGMENT_HEADER_RESERVE = 24;
-
-/** ä¸€æ¡æ¡ç›®æ¸²æŸ“å¥½çš„æ­£æ–‡ï¼ˆè·¯ç”±å¤´ + itemBlock çš„å‡ è¡Œï¼‰ï¼Œåˆ‡æ®µçš„æœ€å°ä¸å¯åˆ†å•ä½ã€‚ */
-export type BatchSegmentItem = { id: number; text: string };
-
-/** ä¸€æ®µå¾…å‘æ­£æ–‡ï¼Œä»¥åŠå®ƒåŒ…å«çš„æ¡ç›® id â€”â€” å¤±è´¥æŒ‰æ®µé‡è¯•å…¨é è¿™ä¸ªæ˜ å°„ã€‚ */
-export type BatchSegment = { text: string; itemIds: number[] };
-
-/** ç»­æ®µæ ‡é¢˜ï¼šåªæœ‰çœŸçš„åˆ‡æˆå¤šæ®µæ—¶æ‰å‡ºç°ï¼Œé¦–æ®µä»ç„¶æ˜¯åŸæ¥çš„ batchTitleã€‚ */
-function segmentHeader(index: number, total: number, title: string): string {
-  return index === 0 ? title : `ğŸ“¦ ç»­ ${index + 1}/${total}`;
-}
-
-/**
- * æ”’æ‰¹æ­£æ–‡æŒ‰**æ¡ç›®è¾¹ç•Œ**åˆ‡æ®µã€‚
- *
- * ä¸ºä»€ä¹ˆå¿…é¡»åˆ‡ï¼š`sendMessage` æ­£æ–‡è¶… 4096 æ—¶ Telegram ç›´æ¥å› HTTP 400ï¼Œæ•´æ‰¹ä¸€æ¡éƒ½å‘ä¸å‡ºå»ï¼Œ
- * è€Œ maxPerBatch é»˜è®¤åˆ° 20ã€æ¯ä¸ª block åˆå¸¦æ ‡é¢˜/æ¥æº/åˆ†æ•°/AI ç†ç”±/å…‘æ¢ç /URLï¼Œæ»¡æ‰¹è½»æ˜“æº¢å‡ºã€‚
- *
- * åˆ‡æ³•ï¼šåªåœ¨æ¡ç›®ä¹‹é—´åˆ‡ï¼ˆç»ä¸åœ¨ä¸€ä¸ªæ¡ç›®çš„å‡ è¡Œä¸­é—´åˆ‡ï¼‰ï¼Œæ®µåºä¿æŒï¼Œæ¯æ®µ â‰¤ limitã€‚
- * è¿”å›å€¼é‡Œå¸¦ä¸Šã€Œè¿™ä¸€æ®µåŒ…å«å“ªäº› itemIdã€â€”â€”å‘é€æ–¹æ®æ­¤æŒ‰æ®µåé¦ˆç»“æœï¼š
- * æˆåŠŸæ®µçš„æ¡ç›®å†™ pushed_at å¹¶åˆ å¾…å‘è¡Œï¼Œå¤±è´¥æ®µçš„æ¡ç›®ç•™åœ¨é˜Ÿåˆ—é‡Œé‡è¯•ï¼Œ
- * æ‰€ä»¥å·²æˆåŠŸæ®µçš„æ¡ç›®ç»ä¸ä¼šè¢«é‡å‘ã€‚
- *
- * åªæœ‰ä¸€æ®µæ—¶è¾“å‡ºä¸æ—§çš„ `[title, "", ...blocks].join("\n").trim()` é€å­—èŠ‚ä¸€è‡´
- * ï¼ˆæ ‡é¢˜ã€ç©ºè¡Œã€æ¡ç›®ä¹‹é—´ä¸€ä¸ªç©ºè¡Œï¼Œç»“å°¾ä¸ç•™ç©ºè¡Œï¼‰ã€‚
- */
-export function splitBatchIntoSegments(
-  title: string,
-  items: readonly BatchSegmentItem[],
-  limit = MAX_MESSAGE_CHARS,
-): BatchSegment[] {
-  if (!items.length) return [];
-  const groups: BatchSegmentItem[][] = [];
-  let current: BatchSegmentItem[] = [];
-  let currentLen = 0;
-  for (const item of items) {
-    // æ¸²æŸ“é•¿åº¦ = æ ‡é¢˜ + ä¸€ä¸ªç©ºè¡Œ + æ¡ç›®æ­£æ–‡ + æ¡ç›®ä¹‹é—´çš„ç©ºè¡Œï¼ˆæ¯å¤šä¸€æ¡å¤š 2 ä¸ªå­—ç¬¦ï¼‰
-    const headerLen = groups.length === 0 ? Math.max(title.length, SEGMENT_HEADER_RESERVE) : SEGMENT_HEADER_RESERVE;
-    const nextLen = headerLen + 2 + currentLen + item.text.length + 2 * current.length;
-    if (current.length && nextLen > limit) {
-      groups.push(current);
-      current = [];
-      currentLen = 0;
-    }
-    current.push(item);
-    currentLen += item.text.length;
-  }
-  if (current.length) groups.push(current);
-  return groups.map((group, index) => ({
-    text: [segmentHeader(index, groups.length, title), "", group.map((item) => item.text).join("\n\n")].join("\n").trim(),
-    itemIds: group.map((item) => item.id),
-  }));
-}
-
-/* ------------------------------------------------------------------ *
- * å³æ—¶æ¨é€
- * ------------------------------------------------------------------ */
-
-export async function pushInstant(sourceId: string, fresh: FreshItem[]): Promise<number> {
-  const s = getPushSettings();
-  if (!s.enabled || !pushEnabled || config.pushChannel !== "telegram") return 0;
-  if (!config.telegramBotToken || !config.telegramChatId) return 0;
-  if (!fresh.length) return 0;
-
-  const rules = loadActiveBlockRules();
-  const subKeywords = all<{ keyword: string }>("SELECT keyword FROM subscriptions").map((r) => r.keyword);
-  const candidates = fresh.filter((it) => {
-    if (isBlocked({ ...it, sourceId }, rules)) return false;
-    return passesPushFilters({ ...it, sourceId }, s);
-  });
-  const deduper = s.dedupeByTitle ? new TitleDeduper(candidates, recentPushedSeeds(true)) : null;
-
-  const instant: { it: FreshItem; reason: string; subHits: string[]; route: PushRoute | null }[] = [];
-  const batched: QueueItem[] = [];
-  const quiet = isQuietNow(s);
-  const hasRoutes = s.routes?.some((r) => r.enabled);
-
-  for (const it of candidates) {
-    if (deduper?.isDuplicate(it)) continue;
-    const subHits = matchSubscriptions(it, subKeywords);
-    const route = hasRoutes ? matchPushRoute(it, s.routes) : null;
-    const d = decide(it, s, subHits, route);
-
-    if (d.push && !quiet) {
-      instant.push({ it, reason: d.reason, subHits, route });
-      deduper?.markSeen(it);
-      continue;
-    }
-    if (quiet && s.quietAction === "drop") continue;
-    if (canEnterBatch(it, s, d)) {
-      batched.push({
-        id: it.id,
-        sourceId,
-        item: it,
-        subHits,
-        route,
-        reason: d.reason || (route ? `[${route.name}] ` : "") + "è¾¾åˆ°æ”’æ‰¹é«˜åˆ†",
-      });
-      deduper?.markSeen(it);
-    }
-  }
-
-  // AI è¯­ä¹‰å»é‡å…œåº•ï¼šè§„åˆ™èšç±»æŠ“ä¸åˆ°çš„ã€ŒåŒæ´»åŠ¨ä¸åŒæªè¾ã€ï¼ˆå¦‚ Bç«™ BLG å¤ºå† é€å¤§ä¼šå‘˜ çš„åå‡ ç§è¯´æ³•ï¼‰
-  if (instant.length || batched.length) {
-    const targets = [...instant.map((x) => x.it), ...batched.map((q) => q.item)];
-    const { intercepted } = await filterPushDuplicatesWithAi(
-      targets.map((it) => ({
-        id: it.id,
-        title: it.title,
-        summary: it.summary ?? null,
-        kind: it.kind ?? null,
-        category: it.category ?? null,
-        canonicalId: it.canonicalId ?? null,
-      })),
-      recentPushedEntries(getAiSettings().aiDedupWindowHours),
-    );
-    if (intercepted.length) {
-      const dropIds = new Set(intercepted.map((x) => x.item.id));
-      for (let i = instant.length - 1; i >= 0; i -= 1) {
-        if (dropIds.has(instant[i]!.it.id)) instant.splice(i, 1);
-      }
-      for (let i = batched.length - 1; i >= 0; i -= 1) {
-        if (dropIds.has(batched[i]!.item.id)) batched.splice(i, 1);
-      }
-      console.log(`[push] ${sourceId} AI è¯­ä¹‰å»é‡æ‹¦æˆª ${intercepted.length} æ¡é‡å¤`);
-    }
-  }
-
-  if (batched.length && s.batchIntervalMin > 0) enqueue(batched);
-  if (quiet && (instant.length || batched.length)) {
-    console.log(
-      `[push] é™é»˜æ—¶æ®µ ${s.quietHours}ï¼ˆ${s.quietAction === "drop" ? "å·²è·³è¿‡" : "è½¬å…¥æ”’æ‰¹ " + batched.length + " æ¡"}ï¼‰`,
-    );
-  }
-
-// å³æ—¶é€šé“è¢«ä¸Šé™æˆªæ‰çš„æ¡ç›®ä¸èƒ½ä¸¢ï¼šé™çº§è¿›æ”’æ‰¹é˜Ÿåˆ—ï¼ŒæŒ‰å°æ—¶é¢åº¦æ…¢æ…¢å‘ã€‚
-  // æ”’æ‰¹å…³é—­æ—¶å®ƒä»¬ä»ç•™åœ¨é˜Ÿåˆ—é‡Œï¼ˆç•Œé¢æ˜¾ç¤ºã€Œé˜Ÿåˆ—ä¸­ N æ¡ã€ï¼‰ï¼Œå¯æ‰‹åŠ¨ã€Œç«‹å³å‘é€æ”’æ‰¹ã€ã€‚
-  const usedThisHour = pushedLastHour();
-  const plan = planInstant(instant.length, s, usedThisHour);
-  const picked = instant.slice(0, plan.send);
-  const overflow = instant.slice(plan.send);
-  if (overflow.length) {
-    enqueue(overflow.map(({ it, reason, subHits, route }) => ({ id: it.id, sourceId, item: it, subHits, route, reason })));
-    console.log(
-      `[push] ${sourceId} å³æ—¶è¶…é™ ${overflow.length} æ¡è½¬æ”’æ‰¹ï¼ˆæ¯è½®å³æ—¶ä¸Šé™ ${s.maxPerInstant} æ¡ï¼Œæœ¬å°æ—¶å‰©ä½™é¢åº¦ ${plan.budget} æ¡ï¼‰`,
-    );
-  }
-  if (!picked.length) return 0;
-
-  let sent = 0;
-  for (const { it, reason, subHits, route } of picked) {
-    const prefix = route?.header ? route.header + " Â· " : s.customHeader ? s.customHeader + " Â· " : "âš¡ æ–°åŠ¨æ€ Â· ";
-    const lines = [prefix + reason, "", ...itemBlock(sourceId, it, s, undefined, subHits)];
-    const text = lines.join("\n");
-    try {
-      await sendTelegram(text);
-      const now = new Date().toISOString();
-      run("UPDATE items SET pushed_at = ?, title_key = ? WHERE id = ?", now, titleKey(it.title), it.id);
-      logPush("instant", [it.id], text, 1, true, null, reason);
-      sent += 1;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      console.error("[push] å³æ—¶æ¨é€å¤±è´¥:", msg);
-      logPush("instant", [it.id], text, 0, false, msg, reason);
-      break;
-    }
-  }
-  if (sent) console.log("[push] " + sourceId + " å³æ—¶æ¨é€ " + sent + " æ¡");
-  return sent;
-}
-
-/** ä¾›åå° AI è¡¥å®¡é˜Ÿåˆ—è°ƒç”¨ï¼šå¯¹åˆšå®¡å®Œé€šè¿‡ã€å°šæœªæ¨é€è¿‡çš„æ¡ç›®è§¦å‘ä¸€æ¬¡æ¨é€åˆ¤å®šã€‚ */
-export async function pushReviewedByIds(sourceId: string, itemIds: number[]): Promise<number> {
-  if (!itemIds.length) return 0;
-  const s = getPushSettings();
-  if (!s.enabled || !s.pushAfterBackfill || !pushEnabled) return 0;
-
-  const ph = itemIds.map(() => "?").join(",");
-  const rows = all<{
-    id: number;
-    title: string;
-    summary: string | null;
-    url: string;
-    category: string | null;
-    kind: string | null;
-    score: number;
-    codes: string;
-    price: number | null;
-    is_free: number;
-    obtain: string | null;
-    expires_at: string | null;
-published_at: string | null;
-    ai: string | null;
-    canonical_id: number | null;
-  }>(
-    `SELECT id, title, summary, url, category, kind, score, codes, price, is_free, obtain, expires_at, published_at, ai, canonical_id
-       FROM items
-      WHERE id IN (${ph}) AND status = 'active' AND pushed_at IS NULL`,
-    ...itemIds,
-  );
-  if (!rows.length) return 0;
-
-  const fresh: FreshItem[] = rows.map((r) => {
-    let codes: string[] = [];
-    try {
-      codes = JSON.parse(r.codes ?? "[]") as string[];
-    } catch {
-      codes = [];
-    }
-    const aiMeta = parseAiMeta(r.ai);
-    return {
-      id: r.id,
-      title: r.title,
-      url: r.url,
-      score: r.score,
-      codes,
-      expiresAt: r.expires_at,
-      publishedAt: r.published_at,
-      price: r.price,
-      isFree: r.is_free === 1,
-      aiKeep: aiMeta.aiKeep,
-      aiReason: aiMeta.aiReason,
-      kind: r.kind,
-      category: r.category,
-      obtain: r.obtain,
-      summary: r.summary,
-      canonicalId: r.canonical_id,
-    };
-  });
-
-  return pushInstant(sourceId, fresh);
-}
-
-/* ------------------------------------------------------------------ *
- * æ”’æ‰¹æ¨é€ï¼ˆå‘é€å‰äºŒæ¬¡å›æŸ¥ DB æœ€æ–°çŠ¶æ€ / æœ€æ–°å±è”½è¯ / æœ€æ–°æ¨é€è§„åˆ™ï¼‰
- * ------------------------------------------------------------------ */
-
-export async function flushBatch(force = false): Promise<number> {
-  if (!queue.length && pushPendingStats().pending === 0) return 0;
-  // å®šæ—¶å™¨ä¸æ‰‹åŠ¨ã€Œç«‹å³å‘é€ã€å¯èƒ½åŒæ—¶è§¦å‘ï¼šåŒä¸€æ—¶åˆ»åªå…è®¸ä¸€ä¸ª flushï¼Œå¦åˆ™åŒä¸€æ‰¹ä¼šè¢«å‘ä¸¤æ¬¡
-  if (flushing) return 0;
-  flushing = true;
-  try {
-    return await flushBatchInner(force);
-  } finally {
-    flushing = false;
-  }
-}
-
-async function flushBatchInner(force: boolean): Promise<number> {
-  if (!queue.length && pushPendingStats().pending === 0) return 0;
-  const s = getPushSettings();
-  if (!s.enabled || !pushEnabled) return 0;
-  if (!force && isQuietNow(s)) return 0;
-
-  const budget = Math.max(0, s.maxPerHour - pushedLastHour());
-  if (!budget) return 0;
-
-  // ä»åº“é‡Œè®¤é¢†ï¼ˆä¸æ˜¯ä»å†…å­˜æ•°ç»„é‡Œ spliceï¼‰ï¼šè·¨è¿›ç¨‹å…¥åº“ / å…³æ‰å†æ‰“å¼€æ¨é€æ—¶ï¼Œå†…å­˜é‚£ä»½å¯èƒ½æ˜¯ç©ºçš„
-  const rawTake = claimPending(Math.min(s.maxPerBatch, budget));
-  if (!rawTake.length) return 0;
-  // è®¤é¢†å·²ç»æ‹¿åˆ°ï¼šä»è¿™é‡Œå¼€å§‹ä¸ç®¡æŠ›ä»€ä¹ˆé”™ï¼Œfinally éƒ½è¦æŠŠè¿˜æ²¡æˆåŠŸå¤„ç†çš„è®¤é¢†é‡Šæ”¾æ‰ï¼Œ
-  // å¦åˆ™è¿™äº›æ¡ç›®è¦ç­‰ä¸€ä¸ªç§ŸæœŸï¼ˆ5 åˆ†é’Ÿï¼‰æ‰å¯èƒ½è¢«é‡è¯•ã€‚å¼‚å¸¸ä¹Ÿä¸èƒ½å†å†’åˆ° `void flushBatch()`
-  // å˜æˆ unhandledRejectionï¼ˆå®šæ—¶å™¨é‚£è¾¹ä¹Ÿè¡¥äº† catchï¼Œè¿™é‡Œå…œä½é‡Šæ”¾ï¼‰ã€‚
-  try {
-    return await deliverClaimedBatch(rawTake, s);
-  } finally {
-    releaseClaims(rawTake.map((q) => q.id));
-  }
-}
-
-/**
- * è®¤é¢†ä¹‹åçš„å…¨éƒ¨å·¥ä½œï¼šäºŒæ¬¡å›æŸ¥ DB â†’ æ ‡é¢˜/AI å»é‡ â†’ æŒ‰æ¡ç›®è¾¹ç•Œåˆ‡æ®µ â†’ é€æ®µå‘é€å¹¶é€æ®µè½åº“ã€‚
- * è®¤é¢†ç”±è°ƒç”¨æ–¹çš„ finally ç»Ÿä¸€é‡Šæ”¾ï¼Œè¿™é‡Œä¸å¿…ï¼ˆä¹Ÿä¸è¯¥ï¼‰è‡ªå·± releaseClaimsã€‚
- */
-async function deliverClaimedBatch(rawTake: QueueItem[], s: PushSettings): Promise<number> {
-  // äºŒæ¬¡å›æŸ¥ DBï¼Œé¿å…ã€Œé˜Ÿåˆ—ç­‰å¾…æœŸé—´è¢«ç”¨æˆ·å…³é—­ / åŠ äº†å±è”½è¯ / åå° AI åˆ¤éç¦åˆ©ã€ä»ç„¶å‘å‡ºå»
-  const ids = rawTake.map((q) => q.id);
-  const ph = ids.map(() => "?").join(",");
-  const dbRows = all<{
-    id: number;
-    source_id: string;
-    title: string;
-    summary: string | null;
-    url: string;
-    category: string | null;
-    kind: string | null;
-    score: number;
-    codes: string;
-    price: number | null;
-    is_free: number;
-    obtain: string | null;
-    expires_at: string | null;
-    published_at: string | null;
-    pushed_at: string | null;
-status: string;
-    ai: string | null;
-    canonical_id: number | null;
-  }>(
-    `SELECT id, source_id, title, summary, url, category, kind, score, codes, price, is_free, obtain, expires_at, published_at, pushed_at, status, ai, canonical_id
-       FROM items WHERE id IN (${ph})`,
-    ...ids,
-  );
-  const rowMap = new Map(dbRows.map((r) => [r.id, r]));
-  const rules = loadActiveBlockRules();
-  const subKeywords = all<{ keyword: string }>("SELECT keyword FROM subscriptions").map((r) => r.keyword);
-  const hasRoutes = s.routes?.some((r) => r.enabled);
-
-  const refreshed: QueueItem[] = [];
-  for (const q of rawTake) {
-    const r = rowMap.get(q.id);
-    // è‹¥ DB ä¸­å·²ä¸å­˜åœ¨ï¼ˆå¦‚æµ‹è¯•/æ‰‹åŠ¨åˆ é™¤ï¼‰æˆ–å·²å…³é—­/å·²æ¨ï¼Œè·³è¿‡ï¼›è‹¥æ˜¯åœ¨åº“ä¸­åˆ™ä¸¥æ ¼æŒ‰æœ€æ–°çŠ¶æ€é‡æ£€
-    if (!r || r.status !== "active" || r.pushed_at !== null) continue;
-    if (isBlocked(r, rules)) continue;
-    let codes: string[] = [];
-    try {
-      codes = JSON.parse(r.codes ?? "[]") as string[];
-    } catch {
-      codes = [];
-    }
-    const aiMeta = parseAiMeta(r.ai);
-    const fresh: FreshItem = {
-      id: r.id,
-      title: r.title,
-      url: r.url,
-      score: r.score,
-      codes,
-      expiresAt: r.expires_at,
-      publishedAt: r.published_at,
-      price: r.price,
-      isFree: r.is_free === 1,
-      aiKeep: aiMeta.aiKeep,
-      aiReason: aiMeta.aiReason,
-      kind: r.kind,
-      category: r.category,
-      obtain: r.obtain,
-      summary: r.summary,
-      canonicalId: r.canonical_id,
-    };
-    if (!passesPushFilters({ ...fresh, sourceId: r.source_id }, s)) continue;
-    const subHits = matchSubscriptions(fresh, subKeywords);
-    const route = hasRoutes ? matchPushRoute(fresh, s.routes) : null;
-    const d = decide(fresh, s, subHits, route);
-    if (!canEnterBatch(fresh, s, d)) continue;
-    refreshed.push({ id: r.id, sourceId: r.source_id, item: fresh, subHits, route, reason: q.reason });
-  }
-
-  let take = refreshed;
-  if (s.dedupeByTitle && refreshed.length) {
-    const entries = refreshed.map((q) => ({ title: q.item.title, q }));
-    const deduper = new TitleDeduper(entries, recentPushedSeeds(false));
-    take = [];
-    for (const entry of entries) {
-      if (deduper.isDuplicate(entry)) continue;
-      deduper.markSeen(entry);
-      take.push(entry.q);
-    }
-  }
-// AI è¯­ä¹‰å»é‡ï¼šæ”’æ‰¹å‘é€å‰å†ä¸å·²æ¨é€è®°å½•æ¯”å¯¹ä¸€æ¬¡ï¼Œé˜²ã€ŒåŒæ´»åŠ¨ä¸åŒæªè¾ã€é‡å¤è½°ç‚¸
-  if (take.length) {
-    const { intercepted } = await filterPushDuplicatesWithAi(
-      take.map((q) => ({
-        id: q.id,
-        title: q.item.title,
-        summary: q.item.summary ?? null,
-        kind: q.item.kind ?? null,
-        category: q.item.category ?? null,
-        canonicalId: q.item.canonicalId ?? null,
-      })),
-      recentPushedEntries(getAiSettings().aiDedupWindowHours),
-    );
-    if (intercepted.length) {
-      const dropIds = new Set(intercepted.map((x) => x.item.id));
-      take = take.filter((q) => !dropIds.has(q.id));
-      console.log(`[push] æ”’æ‰¹ AI è¯­ä¹‰å»é‡æ‹¦æˆª ${intercepted.length} æ¡é‡å¤`);
-    }
-  }
-  // è¿™æ‰¹é‡Œè¢«äºŒæ¬¡å›æŸ¥ / å»é‡æŒ¡æ‰çš„æ¡ç›®ä¸ä¼šå†å‘ï¼šæŠŠå®ƒä»¬çš„å¾…å‘è¡Œåˆ æ‰ï¼Œåˆ«ç•™åœ¨è¡¨é‡Œå˜æˆåƒµå°¸
-  const takeIds = new Set(take.map((q) => q.id));
-  const discarded = rawTake.filter((q) => !takeIds.has(q.id)).map((q) => q.id);
-  if (discarded.length) removePending(discarded);
-  if (!take.length) return 0;
-  // æ¯æ¡æ¡ç›®å…ˆæ¸²æŸ“æˆä¸€å—ç‹¬ç«‹æ­£æ–‡ï¼›è·¯ç”±å¤´å±äºå®ƒä¸‹é¢é‚£ä¸€æ¡ï¼Œåˆ‡æ®µæ—¶ä¸èƒ½è¢«åˆ‡å¼€
-  const rendered: BatchSegmentItem[] = take.map((q, i) => {
-    const lines: string[] = [];
-    if (hasRoutes && q.route) lines.push(`[${q.route.header || q.route.name}]`);
-    lines.push(...itemBlock(q.sourceId, q.item, s, i + 1, q.subHits ?? []));
-    return { id: q.id, text: lines.join("\n") };
-  });
-  const batchTitle = s.customHeader
-    ? `${s.customHeader} Â· æ±‡æ€» ${take.length} æ¡`
-    : `ğŸ“¦ æœ¬è½®æ–°å‘ç° ${take.length} æ¡`;
-  // æŒ‰æ¡ç›®è¾¹ç•Œåˆ‡æ®µï¼ˆä¸€æ®µ â‰¤ MAX_MESSAGE_CHARSï¼‰ï¼šåªæœ‰ä¸€æ®µæ—¶ä¸æ—§è¡Œä¸ºé€å­—èŠ‚ä¸€è‡´
-  const segments = splitBatchIntoSegments(batchTitle, rendered, MAX_MESSAGE_CHARS);
-  const byId = new Map(take.map((q) => [q.id, q]));
-
-  let sentCount = 0;
-  for (const [index, segment] of segments.entries()) {
-    const segmentItems = segment.itemIds.map((id) => byId.get(id)!);
-    const segmentIds = segmentItems.map((q) => q.id);
-    if (segment.text.length > MAX_MESSAGE_CHARS && segmentIds.length === 1) {
-      // å•ä¸ªæ¡ç›®è‡ªå·±å°±è¶…é•¿ï¼Œåˆ‡ä¸åŠ¨ï¼šç…§æ ·å‘å‡ºå»ã€‚æ¢æ¥ä¸€æ¡æ˜ç¡®çš„ 400 + last_errorï¼ˆæ°¸ä¹…å¤±è´¥ï¼‰ï¼Œ
-      // æ¯”é™é»˜ä¸¢æ‰å¼ºï¼Œä¹Ÿèƒ½åœ¨é¢æ¿ä¸Šçœ‹è§ã€‚
-      console.warn(
-        `[push] æ¡ç›® ${segmentIds[0]} å•æ¡æ­£æ–‡ ${segment.text.length} å­—ç¬¦ï¼Œè¶…è¿‡ ${MAX_MESSAGE_CHARS}ï¼Œå¯èƒ½è¢« Telegram æ‹’ç»`,
-      );
-    }
-    try {
-      await sendTelegram(segment.text);
-      const now = new Date().toISOString();
-      // å‘é€æˆåŠŸå**ç«‹åˆ»**è½åº“ï¼ˆåŒä¸€ä¸ªäº‹åŠ¡ï¼‰ï¼šåˆ å¾…å‘è¡Œ + åˆ è®¤é¢† + æ ‡è®° pushed_atï¼Œåªé’ˆå¯¹**æœ¬æ®µ**çš„æ¡ç›®ã€‚
-      // å´©æºƒçª—å£ = ã€Œfetch è¿”å›ã€åˆ°ã€Œäº‹åŠ¡æäº¤ã€ä¹‹é—´ï¼Œå·²ç»å‹åˆ°æœ€å°ï¼›
-      // è¿™æ®µçª—å£é‡Œè¢«æ€æ‰ï¼Œç§ŸæœŸåˆ°æœŸååŒä¸€æ¡ä¼šè¢«é‡æ–°è®¤é¢†å†å‘ä¸€æ¬¡â€”â€”æ¨é€è¯­ä¹‰æ˜¯ at-least-onceï¼Œ
-      // è§ docs/deploy.mdã€Œæ¨é€è¯­ä¹‰ã€ã€‚
-      tx(() => {
-        for (const q of segmentItems) {
-          run("UPDATE items SET pushed_at = ?, title_key = ? WHERE id = ?", now, titleKey(q.item.title), q.id);
-        }
-        removePending(segmentIds);
-        logPush("batch", segmentIds, segment.text, segmentItems.length, true, null, summarizeReasons(segmentItems.map((q) => q.reason)));
-      });
-      sentCount += segmentItems.length;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const where = segments.length > 1 ? `ç¬¬ ${index + 1}/${segments.length} æ®µï¼ˆ${segmentIds.length} æ¡ï¼‰` : `${segmentIds.length} æ¡`;
-      console.error("[push] æ”’æ‰¹æ¨é€å¤±è´¥ï¼ˆ" + where + "ï¼‰:", msg);
-      logPush("batch", segmentIds, segment.text, 0, false, msg, summarizeReasons(segmentItems.map((q) => q.reason)));
-      // å¤±è´¥åªå½±å“**æœ¬æ®µ**ï¼šæŒ‰å¯é‡è¯• / æ°¸ä¹…å¤±è´¥åˆ†ç±»å¤„ç†ï¼Œå·²æˆåŠŸæ®µè½é‡Œçš„æ¡ç›®ä¸ä¼šå›é˜Ÿã€ä¸ä¼šé‡å‘
-      const permanent = isPermanentTelegramError(err);
-      const retryable = markPendingFailure(segmentIds, err);
-      if (permanent) {
-        console.warn(
-          `[push] ${where} å‘½ä¸­æ°¸ä¹…å¤±è´¥ï¼ˆ4xx é…ç½®æ€§é—®é¢˜ï¼Œä¸è®¡ attemptsã€ä¸å†é‡è¯•ï¼Œlast_error å·²è®°å…¥ push_pendingï¼‰: ` +
-            segmentIds.join(","),
-        );
-      }
-      const giveUp = segmentItems.filter((q) => !retryable.has(q.id) && !permanent);
-      if (giveUp.length) {
-        console.warn(
-          `[push] ${giveUp.length} æ¡è¿ç»­å¤±è´¥ ${MAX_SEND_ATTEMPTS} æ¬¡ï¼Œæ”¾å¼ƒé‡è¯•ï¼ˆlast_error å·²è®°å…¥ push_pendingï¼‰: ` +
-            giveUp.map((q) => q.id).join(","),
-        );
-      }
-      // è®¤é¢†ç»Ÿä¸€ç”± flushBatchInner çš„ finally é‡Šæ”¾ï¼šå¤±è´¥çš„ä¸‹ä¸€æ¬¡ flush ç«‹åˆ»èƒ½é‡è¯•ï¼Œä¸å¿…ç­‰ç§ŸæœŸåˆ°æœŸ
-      queue.unshift(...segmentItems.filter((q) => retryable.has(q.id)));
-    }
-  }
-
-  if (sentCount) {
-    console.log("[push] æ”’æ‰¹æ¨é€ " + sentCount + " æ¡" + (segments.length > 1 ? "ï¼ˆåˆ† " + segments.length + " æ®µï¼‰" : ""));
-  }
-  return sentCount;
-}
-
-/* ------------------------------------------------------------------ *
- * æ¨é€è®°å½•ä¸çŠ¶æ€
- * ------------------------------------------------------------------ */
-
-/** æŠŠä¸€æ‰¹æ¡ç›®çš„å‘½ä¸­åŸå› å‹æˆä¸€è¡Œæ‘˜è¦ï¼šå»æ‰è·¯ç”±å‰ç¼€ã€æŠŠã€Œé«˜åˆ† 78ã€å½’ä¸€æˆã€Œé«˜åˆ†ã€ï¼Œå†æŒ‰æ¡æ•°æ’åºã€‚ */
-function summarizeReasons(reasons: (string | undefined)[]): string {
-  const counts = new Map<string, number>();
-  for (const r of reasons) {
-    const key = (r?.trim() || "è¾¾åˆ°æ”’æ‰¹é«˜åˆ†").replace(/^\[[^\]]+\]\s*/, "").replace(/é«˜åˆ†\s*\d+/, "é«˜åˆ†");
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([k, n]) => k + " " + n)
-    .join(" Â· ");
-}
-
-function logPush(
-  kind: string,
-  ids: number[],
-  text: string,
-  count: number,
-  ok: boolean,
-  error: string | null,
-  reason: string | null = null,
-): void {
-  run(
-    "INSERT INTO push_log (kind, item_ids, text, count, ok, error, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    kind,
-    JSON.stringify(ids),
-    text.slice(0, 4000),
-    count,
-    ok ? 1 : 0,
-    error?.slice(0, 400) ?? null,
-    reason?.slice(0, 300) ?? null,
-    new Date().toISOString(),
-  );
-}
-
-export function recentPushLog(limit = 30) {
-  return all<{
-    id: number;
-    kind: string;
-    item_ids: string;
-    text: string;
-    count: number;
-    ok: number;
-    error: string | null;
-    reason: string | null;
-    created_at: string;
-  }>("SELECT * FROM push_log ORDER BY id DESC LIMIT ?", limit);
-}
-
-export function pushStats() {
-  const since = new Date(Date.now() - 3_600_000).toISOString();
-  const day = new Date(Date.now() - 86_400_000).toISOString();
-  const pending = pushPendingStats();
-  return {
-    pushedLastHour: pushedLastHour(),
-    pushedLast24h:
-      get<{ n: number }>("SELECT COUNT(*) AS n FROM items WHERE pushed_at IS NOT NULL AND pushed_at >= ?", day)?.n ?? 0,
-    totalPushed: get<{ n: number }>("SELECT COUNT(*) AS n FROM items WHERE pushed_at IS NOT NULL")?.n ?? 0,
-    // é˜Ÿåˆ—é‡Œè¿˜èƒ½å‘çš„æ¡æ•°ï¼šä¸å«ã€Œå·²æ”¾å¼ƒé‡è¯•ã€ä¸ã€Œæ°¸ä¹…å¤±è´¥ã€ï¼Œé‚£ä¸¤ä¸ªå•ç‹¬æš´éœ²ï¼Œå¦åˆ™æ•´æ‰¹å¤±è´¥ä¼šçœ‹èµ·æ¥ä¸€åˆ‡æ­£å¸¸
-    queued: pending.pending,
-    givenUp: pending.givenUp,
-    permanentlyFailed: pending.permanentlyFailed,
-    lastHourLogs: get<{ n: number }>("SELECT COUNT(*) AS n FROM push_log WHERE created_at >= ?", since)?.n ?? 0,
-    failures: get<{ n: number }>("SELECT COUNT(*) AS n FROM push_log WHERE ok = 0 AND created_at >= ?", day)?.n ?? 0,
-  };
-}
-
-/* ------------------------------------------------------------------ *
- * é¢„è§ˆï¼šæŒ‰å½“å‰å…¨å¥—æ¨é€ç­›é€‰æ¡ä»¶ç®—ä¸€éï¼Œå¹¶ç»™å‡ºå„ç»´åº¦æ‹¦æˆªè¯Šæ–­
- * ------------------------------------------------------------------ */
+ * - **æ°¸ä¹…å¤±è´¥**ï¼ˆ4xxï¼š400 æ–‡æœ¬è¶…é™ã€401 toinen å¤±æ•ˆâ€03 bot è¢«è¸¢ã€404 chat ä¸å­˜åœ¨ï¼‰ï¼š
+ *   **å®Œå…¨ä¸åŠ¨ attempts**ï¼Œåªè½ä¸€æ¡ push_pending_permanent_failuresj~Šë8.‹ù{¾™IŠúş˜xŞŠùR‚‹ÚîK™şKˆŞKÉ®XùZ[ŞûÈÀ¢¢Kº^X˜Ş‹ùK˜[›.y¨N{¹>iéÎiŠş8Î˜XŞ{Úî™IK¨ni[Nh›™Ù›¹khZK8™Ú.iÛşKˆ®KˆXˆ~jÚ>[‹8ŞûÈÎxëYÊZè>KÉ®Š*¾zé~‹ù°¢¢W6…VæF–æu7FG2‚’çW&ÖæVçFÇ”f–ÆVB[›nYÊhê˜™Ú.iÛşKˆ®i‹îzK®X{®iÚ^8 ¢ ¢¢‹ùNY¹î8Î‹ùˆ;Ş{º~{ºŞ˜xŞŠù^8Şy¨B—FVÒ–B™¸nYûÈkK˜^ZK‹J^Kˆî[{.X‹Kˆ®™™y¨N˜;ŞKˆŞYÊ˜xÎ™Ú.ûÈ8 ¢¢ğ¦gVæ7F–öâÖ&µVæF–ætf–ÇW&R†—FVÔ–G3¢&VFöæÇ’çVÖ&W%µÒÂW'#¢Væ¶æ÷vâ“¢6WCÆçVÖ&W#â°¢6öç7BÖW76vRÒ†W'"–ç7Fæ6VöbW'&÷"òW'"æÖW76vR¢7G&–ær†W'"’’ç6Æ–6RƒÂ3“°¢6öç7BW&ÖæVçBÒ—5W&ÖæVçEFVÆVI…µÉÉ½È¡•ÉÈ¤ì(€½¹ÍĞÉ•ÑÉå…‰±”€ô¹•ÜM•Ğñ¹Õµ‰•Èø ¤ì(€½¹ÍĞ¹½Ü€ô¹•Ü…Ñ” ¤¹Ñ½%M=MÑÉ¥¹œ ¤ì(€Ñà  ¤€ôøì(€€€™½È€¡½¹ÍĞ¥Ñ•µ%½˜¥Ñ•µ%‘Ì¤ì(€€€€€ÉÕ¸ ‰UAQÁÕÍ¡}Á•¹‘¥¹œMP±…ÍÑ}•ÉÉ½È€ô€ü]!I¥Ñ•µ}¥€ô€üˆ°µ•ÍÍ…”°¥Ñ•µ%¤ì(€€€€€¥˜€¡Á•Éµ…¹•¹Ğ¤ì(€€€€€€€ÉÕ¸ (€€€€€€€€€%9MIP%9Q<ÁÕÍ¡}Á•Éµ…¹•¹Ñ}™…¥±ÕÉ•Ì€¡¥Ñ•µ}¥°•ÉÉ½È°™…¥±•‘}…Ğ¤Y1UL€ ü°€ü°€ü¤(€€€€€€€€€€=8=91%P¡¥Ñ•µ}¥¤<UAQMP•ÉÉ½È€ô•á±Õ‘•¹•ÉÉ½È°™…¥±•‘}…Ğ€ô•á±Õ‘•¹™…¥±•‘}…Ñ€°(€€€€€€€€€¥Ñ•µ%°(€€€€€€€€€µ•ÍÍ…”°(€€€€€€€€€¹½Ü°(€€€€€€€€¤ì(€€€€€€€½¹Ñ¥¹Õ”ì(€€€€€ô(€€€€€ÉÕ¸ ‰UAQÁÕÍ¡}Á•¹‘¥¹œMP…ÑÑ•µÁÑÌ€ô…ÑÑ•µÁÑÌ€¬€Ä]!I¥Ñ•µ}¥€ô€üˆ°¥Ñ•µ%¤ì(€€€€€½¹ÍĞÉ½Ü€ô•Ğñì…ÑÑ•µÁÑÌè¹Õµ‰•Èôø ‰M1P…ÑÑ•µÁÑÌI=4ÁÕÍ¡}Á•¹‘¥¹œ]!I¥Ñ•µ}¥€ô€üˆ°¥Ñ•µ%¤ì(€€€€€¥˜€ ¡É½Üü¹…ÑÑ•µÁÑÌ€üü€À¤€ğ5a}M9}QQ5AQL¤É•ÑÉå…‰±”¹…‘¡¥Ñ•µ%¤ì(€€€ô(€ô¤ì(€É•ÑÕÉ¸É•ÑÉå…‰±”ì)ô((¼¨¨(€¨ƒ–B¿–*£š^Û’î;¢†£¦3š‹–’7šr«–>G¦¦†ç–ŞËî?¦7¢¾W–"Ã’â+¦fCj¢†3Vg–r£¢†£¦3¾ò#–â˜±…ÍÑ}•ÉÉ½Ë¾ò'’úoš:Kš~—¾ò3’ö’â7–7–—¦b¾òl(€¨ƒšÂã’æ–’Ç¢Ò—¾ò Ñáã¾ò'j¢†3–B3š‚ßVg–r£¢†£¦3¾ò3–>«šb¿šÂã¢şs’â7–7¢şo––¶c¦b–"_(€¨ƒ¢şS–n{š‹–’7šv‡šVÃ’â;3–ŞËšRû–ò7šv‡šVÃ(€¨¼)•áÁ½ÉĞ™Õ¹Ñ¥½¸É•ÍÑ½É•A•¹‘¥¹œ ¤èìÉ•ÍÑ½É•è¹Õµ‰•Èì¥Ù•¹UÀè¹Õµ‰•Èôì(€½¹ÍĞÉ½İÌ€ô…±°ñì¥Ñ•µ}¥è¹Õµ‰•ÈìÍ½ÕÉ•}¥èÍÑÉ¥¹œìÁ…å±½…èÍÑÉ¥¹œì…ÑÑ•µÁÑÌè¹Õµ‰•Èôø (€€€M1PÀ¹¥Ñ•µ}¥°À¹Í½ÕÉ•}¥°À¹Á…å±½…°À¹…ÑÑ•µÁÑÌI=4ÁÕÍ¡}Á•¹‘¥¹œÀ(€€€€€]!I9=Pa%MQL€¡M1P€ÄI=4ÁÕÍ¡}Á•Éµ…¹•¹Ñ}™…¥±ÕÉ•Ì˜]!I˜¹¥Ñ•µ}¥€ôÀ¹¥Ñ•µ}¥¤(€€€€€=IH	dÀ¹¥M€°(€€¤ì(€½¹ÍĞÍ••¸€ô¹•ÜM•Ğ¡ÅÕ•Õ”¹µ…À ¡Ä¤€ôøÄ¹¥¤¤ì(€±•ĞÉ•ÍÑ½É•€ô€Àì(€±•Ğ¥Ù•¹UÀ€ô€Àì(€™½È€¡½¹ÍĞÉ½Ü½˜É½İÌ¤ì(€€€¥˜€¡É½Ü¹…ÑÑ•µÁÑÌ€øô5a}M9}QQ5AQL¤ì(€€€€€¥Ù•¹UÀ€¬ô€Äì(€€€€€½¹Ñ¥¹Õ”ì(€€€ô(€€€¥˜€¡Í••¸¹¡…Ì¡É½Ü¹¥Ñ•µ}¥¤¤½¹Ñ¥¹Õ”ì(€€€ÑÉäì(€€€€€½¹ÍĞÁ…ÉÍ•€ô)M=8¹Á…ÉÍ”¡É½Ü¹Á…å±½…¤…Ìì¥Ñ•´üèÉ•Í¡%Ñ•´ìÍÕ‰!¥ÑÌüèÍÑÉ¥¹mtìÉ½ÕÑ”üèAÕÍ¡I½ÕÑ”ğ¹Õ±°ìÉ•…Í½¸üèÍÑÉ¥¹œôì(€€€€€¥˜€ …Á…ÉÍ•ü¹¥Ñ•´¤Ñ¡É½Ü¹•ÜÉÉ½È ‰Á…å±½…ƒòë–ÂD¥Ñ•´ˆ¤ì(€€€€€Í••¸¹…‘¡É½Ü¹¥Ñ•µ}¥¤ì(€€€€€ÅÕ•Õ”¹ÁÕÍ ¡ì¥èÉ½Ü¹¥Ñ•µ}¥°Í½ÕÉ•%èÉ½Ü¹Í½ÕÉ•}¥°¥Ñ•´èÁ…ÉÍ•¹¥Ñ•´°ÍÕ‰!¥ÑÌèÁ…ÉÍ•¹ÍÕ‰!¥ÑÌ°É½ÕÑ”èÁ…ÉÍ•¹É½ÕÑ”€üü¹Õ±°°É•…Í½¸èÁ…ÉÍ•¹É•…Í½¸ô¤ì(€€€€€É•ÍÑ½É•€¬ô€Äì(€€€ô…Ñ €¡•ÉÈ¤ì(€€€€€€¼¼ƒ–v?¢†3nÓš:—–&Sš:'¾ò3–B›–"gš¾?š²‡–B¿–*£¦÷’òk–6‡–r£–º’â+¦vˆ(€€€€€½¹Í½±”¹•ÉÉ½È¡mÁÕÍ¡tÁÕÍ¡}Á•¹‘¥¹œƒ²°€‘íÉ½Ü¹¥Ñ•µ}¥‘ôƒšv„Á…å±½…ƒš6–v?¾ò3–ŞË–"ƒ¦fé€°•ÉÈ¥¹ÍÑ…¹•½˜ÉÉ½È€ü•ÉÈ¹µ•ÍÍ…”€èMÑÉ¥¹œ¡•ÉÈ¤¤ì(€€€€€É•µ½Ù•A•¹‘¥¹œ¡mÉ½Ü¹¥Ñ•µ}¥‘t¤ì(€€€ô(€ô(€É•ÑÕÉ¸ìÉ•ÍÑ½É•°¥Ù•¹UÀôì)ô((¼¨¨(€¨ƒ’î;–êO¦33–:–¶C¢º“¦Š7’âš&ç–ú–>Gšv‡n»(€¨(€¨ƒ–Ï¦R»’â¾òk–ë¦b–ş¦†ï¢¾ï–êO¾ò3’â7¢÷–>«’ş‡–B¿–*£š^Û¢¾ï¢şo––¶cj¦
+’â’î÷ŠSŠS–B›–"g¢şo¢,ƒ–—–êO¢şo¢,ƒ–B¿–*£–B8(€¨ƒ¾ò#š"[šr³¢şo¢/–Ïš:'š:£¦–7š&O–ò¾ò'––¶c¦3šÊ‡šr'¢şg’êo¢†3¾ò3–º{¦f’âšv‡¦÷–>G’â7–ë–:ï(€¨(€¨ƒ–Ï¦R»’ê3¾òk–ş¦†ïšb¿–:–¶C¢º“¦Š–>«–hM1Pƒj¢¾w’â“’â«¢şo¢/¢÷–B3š^Û¢¾ï–"Ã–B3’âšv‡–B–>G’âš²‡¾òl(€¨ƒ¢şg¦3R£’âšv„%9MIPƒŠ˜M1PƒŠ˜=8=91%P<UAQƒŠ˜IQUI9%9€ƒ–g¢º“¦Š¢†£¾òh(€¨ƒ–>«¢š¢º“¦Š¢†3’â7šb¿3šr³¢şo¢/–"k–gj7¾ò3–>›’â’â«¢ş{š:—–ÂÇ¦'’â7–"Ã–ºšr¾ò!1%5}QQ1}5O¾ò'–"Ãšr–B8(€¨ƒ–¢ºã¢Š¯¦7šZÃ¢º“¦Š¾ò3¢şo¢/–Ò§šê’â7’òkVg’â/šÂã’æ–6‡’ö?j¢†3(€¨¼)•áÁ½ÉĞ½¹ÍĞAUM!}1%5}ME0€ô%9MIP%9Q<ÁÕÍ¡}Á•¹‘¥¹}±…¥µÌ€¡¥Ñ•µ}¥°±…¥µ•‘}…Ğ°±…¥µ•‘}‰ä¤(€€€€M1PÀ¹¥Ñ•µ}¥°€ü°€üI=4ÁÕÍ¡}Á•¹‘¥¹œÀ(€€€€€]!IÀ¹…ÑÑ•µÁÑÌ€ğ€ü(€€€€€€€99=Pa%MQL€ (€€€€€€€€€M1P€ÄI=4ÁÕÍ¡}Á•¹‘¥¹}±…¥µÌŒ(€€€€€€€€€€]!IŒ¹¥Ñ•µ}¥€ôÀ¹¥Ñ•µ}¥9Œ¹±…¥µ•‘}…Ğ€ø€ü(€€€€€€€€¤(€€€€€€€99=Pa%MQL€¡M1P€ÄI=4ÁÕÍ¡}Á•Éµ…¹•¹Ñ}™…¥±ÕÉ•Ì˜]!I˜¹¥Ñ•µ}¥€ôÀ¹¥Ñ•µ}¥¤(€€€€€=IH	dÀ¹¥M(€€€€€1%5%P€ü(€€€€=8=91%P¡¥Ñ•µ}¥¤<UAQMP±…¥µ•‘}…Ğ€ô•á±Õ‘•¹±…¥µ•‘}…Ğ°±…¥µ•‘}‰ä€ô•á±Õ‘•¹±…¥µ•‘}‰ä(€€€€IQUI9%9¥Ñ•µ}¥‘€ì()™Õ¹Ñ¥½¸±…¥µA•¹‘¥¹œ¡±¥µ¥Ğè¹Õµ‰•È¤èEÕ•Õ•%Ñ•µmtì(€¥˜€¡±¥µ¥Ğ€ğô€À¤É•ÑÕÉ¸mtì(€½¹ÍĞ¹½Ü€ô¹•Ü…Ñ” ¤¹Ñ½%M=MÑÉ¥¹œ ¤ì(€½¹ÍĞÍÑ…±•	•™½É”€ô¹•Ü…Ñ”¡…Ñ”¹¹½Ü ¤€´1%5}QQ1}5L¤¹Ñ½%M=MÑÉ¥¹œ ¤ì(€½¹ÍĞ±…¥µ•‘%‘Ì€ô…±°ñì¥Ñ•µ}¥è¹Õµ‰•Èôø (€€€AUM!}1%5}ME0°(€€€¹½Ü°(€€€1%5}=]9H°(€€€5a}M9}QQ5AQL¸°(€€€ÍÑ…±•	•™½É”°(€€€±¥µ¥Ğ°(€€¤¹µ…À ¡É½Ü¤€ôøÉ½Ü¹¥Ñ•µ}¥¤ì(€¥˜€ …±…¥µ•‘%‘Ì¹±•¹Ñ ¤É•ÑÕÉ¸mtì(€½¹ÍĞÉ½İÌ€ô…±°ñì¥Ñ•µ}¥è¹Õµ‰•ÈìÍ½ÕÉ•}¥èÍÑÉ¥¹œìÁ…å±½…èÍÑÉ¥¹œì…ÑÑ•µÁÑÌè¹Õµ‰•Èôø (€€€M1P¥Ñ•µ}¥°Í½ÕÉ•}¥°Á…å±½…°…ÑÑ•µÁÑÌI=4ÁÕÍ¡}Á•¹‘¥¹œ]!I¥Ñ•µ}¥%8€ ‘í±…¥µ•‘%‘Ì¹µ…À  ¤€ôø€ˆüˆ¤¹©½¥¸ ˆ°ˆ¥ô¤=IH	d¥M€°(€€€€¸¸¹±…¥µ•‘%‘Ì°(€€¤ì(€½¹ÍĞ±…¥µ•èEÕ•Õ•%Ñ•µmt€ômtì(€™½È€¡½¹ÍĞÉ½Ü½˜É½İÌ¤ì(€€€ÑÉäì(€€€€€½¹ÍĞÁ…ÉÍ•€ô)M=8¹Á…ÉÍ”¡É½Ü¹Á…å±½…¤…Ìì¥Ñ•´üèÉ•Í¡%Ñ•´ìÍÕ‰!¥ÑÌüèÍÑÉ¥¹mtìÉ½ÕÑ”üèAÕÍ¡I½ÕÑ”ğ¹Õ±°ìÉ•…Í½¸üèÍÑÉ¥¹œôì(€€€€€¥˜€ …Á…ÉÍ•ü¹¥Ñ•´¤Ñ¡É½Ü¹•ÜÉÉ½È ‰Á…å±½…ƒòë–ÂD¥Ñ•´ˆ¤ì(€€€€€±…¥µ•¹ÁÕÍ ¡ì(€€€€€€€¥èÉ½Ü¹¥Ñ•µ}¥°(€€€€€€€Í½ÕÉ•%èÉ½Ü¹Í½ÕÉ•}¥°(€€€€€€€¥Ñ•´èÁ…ÉÍ•¹¥Ñ•´°(€€€€€€€ÍÕ‰!¥ÑÌèÁ…ÉÍ•¹ÍÕ‰!¥ÑÌ°(€€€€€€€É½ÕÑ”èÁ…ÉÍ•¹É½ÕÑ”€üü¹Õ±°°(€€€€€€€É•…Í½¸èÁ…ÉÍ•¹É•…Í½¸°(€€€€€ô¤ì(€€€ô…Ñ €¡•ÉÈ¤ì(€€€€€½¹Í½±”¹•ÉÉ½È¡mÁÕÍ¡tÁÕÍ¡}Á•¹‘¥¹œƒ²°€‘íÉ½Ü¹¥Ñ•µ}¥‘ôƒjÁ…å±½…ƒš6–6¾ò3–ŞË–"ƒ¦f›¦ °•ÉÈ¥¹ÍÑ…¹•½˜ÉÉ½È€ü•ÉÈ¹µ•ÍÍ…”€èMÑÉ¥¹œ¡•ÉÈ¤¤ì(€€€€€É•µ½Ù•A•¹‘¥¹œ¡mÉ½Ü¹¥Ñ•µ}¥‘t¤ì(€€€ô(€ô(€¥˜€¡±…¥µ•¹±•¹Ñ ¤ì(€€€€¼¼ƒ–¦b¦7–B7š¶šJcš:'¾ò+šb¿–"_–B7’â¦b–"_j¢ş{’â+š¢ª£š:#’â´(€€€½¹ÍĞ¥‘Ì€ô¹•ÜM•Ğ¡±…¥µ•¹µ…À ¡•¹ÑÉä¤€ôø•¹ÑÉä¹¥¤¤ì(€€€ÅÕ•Õ”€ôÅÕ•Õ”¹™¥±Ñ•È ¡•¹ÑÉä¤€ôø€…¥‘Ì¹¡…Ì¡•¹ÑÉä¹¥¤¤ì(€ô(€É•ÑÕÉ¸±…¥µ•ì)ô(¼¨¨(€¨ƒ¦b–"_’â+¢B÷–êOj–ú–>G–>G¦€¼ƒšRû–ò€¼ƒšÂã’æ–’Ç¢Ò—–v¢şG¾ò#¦v‹švü¿š:Kš~—R£¾ò'(€¨(€¨ƒ’â'’â«–Ï¦^·’â7–ë–:ï¾òh(€¨€´Á•¹‘¥¹ƒ¾òk¢şc¢÷–>G¾ò!…ÑÑ•µÁÑÌ€ğƒ’â+¦fC¾ò3’â“¢ª·–’B–æÛ¢şo–’Bj3¦b–"_7R£š"Üƒ¾òl(€¨€´¥Ù•¹UÁƒ¾òkšr³¢ş–>¿¦7¢¾W’â+¦fC¾ò!5a}M9}QQ5AQLƒš²‡¾ò'¾ò3–æÛ–r ÁÕÍ¡}Á•¹‘¥¹œƒ’úoš:Kš~—¾ò3’â7–7–>G¦€(€¨€´¥Ù•¹UÁƒ¾òkšr³¢ş–>¿¦7¢¾W’â+¦fC¾ò!5a}M9}QQ5AQLƒš²‡¾ò'¾ò3–æÛ–r ÁÕÍ¡}Á•¹‘¥¹œƒ’úoš:Kš~—¾ò3’â7–7–>G¦€(€¨€´¥Ù•¹UÁƒ¾òkšr³¢ş–>¿¦7¢¾W’â+¦fC¾ò!5a}M9}QQ5AQLƒš²‡¾ò'¾ò3–æÛ–r ÁÕÍ¡}Á•¹‘¥¹œƒ’úoš:Kš~—¾ò3’â7–7–>G¦€(€¨€´€Ñáàƒ¢şgÆï¦7ö»šŸ¦Rg¢¾¿¾ò3’âš²‡¦÷’â7¦7¢¾W¾ò3¢†3–B3š‚ßVgv–â˜±…ÍÑ}•ÉÉ½Ë(€¨ƒ–B;’â“’â«’î—–&7šÊ‡šr'’îï’öW–ë–>¾ò3’ê;šb¿3¦7ö»¦Rg’êšVÓš&ç–>G’â7–ë–:ï7–r£¦v‹švÿ’â+r/¢Ößšv—’â–"š¶–âã(€¨¼)•áÁ½ÉĞ™Õ¹Ñ¥½¸ÁÕÍ¡A•¹‘¥¹MÑ…ÑÌ ¤èìÁ•¹‘¥¹œè¹Õµ‰•Èì¥Ù•¹UÀè¹Õµ‰•ÈìÁ•Éµ…¹•¹Ñ±å…¥±•è¹Õµ‰•Èôì(€½¹ÍĞ±¥Ù”€ô€‰9=Pa%MQL€¡M1P€ÄI=4ÁÕÍ¡}Á•Éµ…¹•¹Ñ}™…¥±ÕÉ•Ì˜]!I˜¹¥Ñ•µ}¥€ôÁÕÍ¡}Á•¹‘¥¹œ¹¥Ñ•µ}¥¤ˆì(€½¹ÍĞÁ•¹‘¥¹œ€ô•Ğñì¸è¹Õµ‰•Èôø¡M1P=U9P ¨¤L¸I=4ÁÕÍ¡}Á•¹‘¥¹œ]!I…ÑÑ•µÁÑÌ€ğ€ü9€‘í±¥Ù•õ€°5a}M9}QQ5AQL¤ü¹¸€üü€Àì(€½¹ÍĞ¥Ù•¹UÀ€ô•Ğñì¸è¹Õµ‰•Èôø¡M1P=U9P ¨¤L¸I=4ÁÕÍ¡}Á•¹‘¥¹œ]!I…ÑÑ•µÁÑÌ€øô€ü9€‘í±¥Ù•õ€°5a}M9}QQ5AQL¤ü¹¸€üü€Àì(€€¼¼ƒ–>«šr$ÁÕÍ¡}Á•¹‘¥¹œƒ¦3¢şcšr'–¾ç–êS–ú–>G¢†3jš&7º_¾òkš‚¢ºÃš¾S–ú–>G¢†3šÒï–ú_’æšÊ‡š?’æ'¾ò!É•µ½Ù•A•¹‘¥¹œƒ’òkš*+’â“¢’â¢Öß–"ƒ¾ò$(€½¹ÍĞÁ•Éµ…¹•¹Ñ±å…¥±•€ô(€€€•Ğñì¸è¹Õµ‰•Èôø (€€€€€M1P=U9P ¨¤L¸I=4ÁÕÍ¡}Á•Éµ…¹•¹Ñ}™…¥±ÕÉ•Ì˜(€€€€€€€]!Ia%MQL€¡M1P€ÄI=4ÁÕÍ¡}Á•¹‘¥¹œÀ]!IÀ¹¥Ñ•µ}¥€ô˜¹¥Ñ•µ}¥¥€°(€€€€¤ü¹¸€üü€Àì(€É•ÑÕÉ¸ìÁ•¹‘¥¹œ°¥Ù•¹UÀ°Á•Éµ…¹•¹Ñ±å…¥±•ôì)ô((¼¨¨(€¨ƒš‹–’7R£¾òkšâ¦ë––¶c¦b–"_¾ò#š¢‡š.¢şo¢/¦7–B¿¾ò'¾ò3’â7–*£šVÃš6»–êO(€¨(€¨ƒ–ºkš^Û–f£’â;¢Â–ê›š‚–ş_’â¢Ößšâš:'¾òk–>«šâÅÕ•Õ•€ƒ’òkš*+’â+’â¢ö»šÖ/¢¾Wš2j™±ÕÍ ƒ–ºkš^Û–f£Vg–"Ã’â/’â¢ö»¾ò0(€¨ƒ–ºkš^Û–f£–"Ã
+ç–B;R£šZÃjR£’ú/*Ûš–7–>G’âš²‡¾ò3¢Ş£R£’ú/’âË–FÏ’âS¦jûš~—(€¨¼)•áÁ½ÉĞ™Õ¹Ñ¥½¸É•Í•ÑAÕÍ¡EÕ•Õ•½ÉQ•ÍÑÌ ¤èÙ½¥ì(€ÅÕ•Õ”€ômtì(€¥˜€¡™±ÕÍ¡Q¥µ•È¤ì(€€€±•…ÉQ¥µ•½ÕĞ¡™±ÕÍ¡Q¥µ•È¤ì(€€€™±ÕÍ¡Q¥µ•È€ô¹Õ±°ì(€ô(€Í¡•‘Õ±•ÉMÑ…ÉÑ•€ô™…±Í”ì)ô()™Õ¹Ñ¥½¸ÑÉ¥µEÕ•Õ” ¤èÙ½¥ì(€¥˜€¡ÅÕ•Õ”¹±•¹Ñ €ğôEUU}1%5%P¤É•ÑÕÉ¸ì(€½¹ÍĞ‘É½Á½Õ¹Ğ€ôÅÕ•Õ”¹±•¹Ñ €´EUU}1%5%Pì(€€¼¼ƒ’â‹šrš^Ÿj¾òkšZÃšv‡n»šnÓ–>¿¢÷¢şc–ó–ú_š:£¾ò#–6?¢Â¢†»¢º“¾ò$(€½¹ÍĞ‘É½ÁÁ•èEÕ•Õ•%Ñ•µmt€ôÅÕ•Õ”¹ÍÁ±¥” À°‘É½Á½Õ¹Ğ¤ì(€É•µ½Ù•A•¹‘¥¹œ¡‘É½ÁÁ•¹µ…À ¡•¹ÑÉä¤€ôø•¹ÑÉä¹¥¤¤ì(€½¹Í½±”¹İ…É¸ (€€€mÁÕÍ¡tƒšRKš&ç¦b–"_¢Ú¢ş’â+¦f@€‘íEUU}1%5%Q÷¾ò3’â‹–òšrš^Ÿj€‘í‘É½Á½Õ¹Ñôƒšv‡¾ò#–:–nƒ¾òkšRKš&çª_–>–šÚ#–2[’â7–º3¾òm€€¬(€€€€€ƒ–>¿¢Â–’œµ…áA•É	…Ñ €¼µ…áA•É!½ÕÈƒš"[ò§~´‰…Ñ¡%¹Ñ•ÉÙ…±5¥»¾ò%€°(€€¤ì)ô((¼¨¨ƒ–—¦b¾ò#–¾ó–ë’úošÖ/¢¾W’â;¢şCîÓš:Kš~—’öÿR£¾ò'¾òk–#–:ï¦7¢B÷–êO¾ò3–7¢şo––¶c¦b–"_¾ò3šr–B;š2'’â+¦fC¢š:'šrš^Ÿj€¨¼)•áÁ½ÉĞ™Õ¹Ñ¥½¸•¹ÅÕ•Õ”¡•¹ÑÉ¥•ÌèEÕ•Õ•%Ñ•µmt¤èÙ½¥ì(€½¹ÍĞÍ••¸€ô¹•ÜM•Ğ¡ÅÕ•Õ”¹µ…À ¡Ä¤€ôøÄ¹¥¤¤ì(€½¹ÍĞ…‘‘•èEÕ•Õ•%Ñ•µmt€ômtì(€™½È€¡½¹ÍĞ”½˜•¹ÑÉ¥•Ì¤ì(€€€¥˜€¡Í••¸¹¡…Ì¡”¹¥¤¤½¹Ñ¥¹Õ”ì(€€€Í••¸¹…‘¡”¹¥¤ì(€€€…‘‘•¹ÁÕÍ ¡”¤ì(€ô(€¥˜€¡…‘‘•¹±•¹Ñ ¤ì(€€€€¼¼ƒ–#¢B÷–êO–7¢şo––¶c¾òk¢B÷–êO–’Ç¢Ò—jšv‡n»–º–>¿’â7–>G¾ò3’æ’â7¢÷–ë:Ã3–>G’ê’öšÊ‡¢ºÃ–öW4¿3¦7–B¿–B;¦7–’7–>G4(€€€Ñà  ¤€ôøì(€€€€€™½È€¡½¹ÍĞ•¹ÑÉä½˜…‘‘•¤¥¹Í•ÉÑA•¹‘¥¹œ¡•¹ÑÉä¤ì(€€€ô¤ì(€€€ÅÕ•Õ”¹ÁÕÍ  ¸¸¹…‘‘•¤ì(€€€ÑÉ¥µEÕ•Õ” ¤ì(€ô(€€¼¼ƒ–—¦b–6Ï†»’şwšr'–ºkš^Û–f£–r£¢ŞG¾òk–B›–"gšRKš&ç–Ï¦^·–B;–7š&O–òš"[¢Â–ê›–f£šfk’ê;–—¦b–B¿–*£š^Û¾ò3¦b–"_’òk’ânÓ¢êëv (€Í¡•‘Õ±•±ÕÍ  ¤ì)ô()™Õ¹Ñ¥½¸Í¡•‘Õ±•±ÕÍ  ¤èÙ½¥ì(€¥˜€¡™±ÕÍ¡Q¥µ•È¤É•ÑÕÉ¸ì(€½¹ÍĞÌ€ô•ÑAÕÍ¡M•ÑÑ¥¹Ì ¤ì(€¥˜€ …Ì¹•¹…‰±•ñğ€…ÁÕÍ¡¹…‰±•ñğÌ¹‰…Ñ¡%¹Ñ•ÉÙ…±5¥¸€ğô€À¤É•ÑÕÉ¸ì(€™±ÕÍ¡Q¥µ•È€ôÍ•ÑQ¥µ•½ÕĞ  ¤€ôøì(€€€™±ÕÍ¡Q¥µ•È€ô¹Õ±°ì(€€€€¼¼ƒ–ºkš^Û–f£šb¼Ù½¥‘€ƒ¢ÂR£j¾ò3šÊ‡šr'–rÃšZçš:—’ö<É•©•Ñ¥½»¾òk¢şg¦3šò?š:'’â’â¨…Ñ£¾ò0(€€€€¼¼ƒ¢º“¦Š’æ/–B;j’ê3š²‡–n{š~”€¼$ƒ–:ï¦7š*o¦Rg–ÂÇ’òk–>cš"@Õ¹¡…¹‘±•‘I•©•Ñ¥½¸ƒš*+šVÓ’â«¢şo¢/–â›¢ÖÃ(€€€Ù½¥™±ÕÍ¡	…Ñ  ¤(€€€€€€¹…Ñ  ¡•ÉÈèÕ¹­¹½İ¸¤€ôøì(€€€€€€€½¹Í½±”¹•ÉÉ½È ‰mÁÕÍ¡tƒšRKš&ç–Ë–"ß–ò–âàèˆ°•ÉÈ¥¹ÍÑ…¹•½˜ÉÉ½È€ü•ÉÈ¹µ•ÍÍ…”€èMÑÉ¥¹œ¡•ÉÈ¤¤ì(€€€€€ô¤(€€€€€€¹™¥¹…±±ä  ¤€ôøì(€€€€€€€Í¡•‘Õ±•±ÕÍ  ¤ì(€€€€€ô¤ì(€ô°Ì¹‰…Ñ¡%¹Ñ•ÉÙ…±5¥¸€¨€ØÁ|ÀÀÀ¤ì(€™±ÕÍ¡Q¥µ•È¹Õ¹É•˜ü¸ ¤ì)ô()™Õ¹Ñ¥½¸É•Í¡•‘Õ±•±ÕÍ  ¤èÙ½¥ì(€¥˜€¡™±ÕÍ¡Q¥µ•È¤ì(€€€±•…ÉQ¥µ•½ÕĞ¡™±ÕÍ¡Q¥µ•È¤ì(€€€™±ÕÍ¡Q¥µ•È€ô¹Õ±°ì(€ô(€Í¡•‘Õ±•±ÕÍ  ¤ì)ô()•áÁ½ÉĞ™Õ¹Ñ¥½¸ÍÑ…ÉÑAÕÍ¡M¡•‘Õ±•È ¤èÙ½¥ì(€Í¡•‘Õ±•ÉMÑ…ÉÑ•€ôÑÉÕ”ì(€½¹ÍĞÌ€ô•ÑAÕÍ¡M•ÑÑ¥¹Ì ¤ì(€¥˜€ …Ì¹•¹…‰±•ñğ€…ÁÕÍ¡¹…‰±•¤É•ÑÕÉ¸ì(€€¼¼ƒ–#š*+’â+š²‡¢şo¢/Vg’â/jšr«–>G¦¦†ç¢¾ï–n{šv—¾ò3–7š:K–ºkš^Û–f£¾òk–B›–"g¦7–B¿¶'’ê;š*+¦b–"_’â‹’ê(€½¹ÍĞìÉ•ÍÑ½É•°¥Ù•¹UÀô€ôÉ•ÍÑ½É•A•¹‘¥¹œ ¤ì(€¥˜€¡É•ÍÑ½É•¤½¹Í½±”¹±½œ¡mÁÕÍ¡tƒ’î8ÁÕÍ¡}Á•¹‘¥¹œƒš‹–’4€‘íÉ•ÍÑ½É•‘ôƒšv‡–ú–>Gšv‡n¹€¤ì(€¥˜€¡¥Ù•¹UÀ¤½¹Í½±”¹±½œ¡mÁÕÍ¡t€‘í¥Ù•¹UÁôƒšv‡–ŞË¢Ú¢ş¦7¢¾W’â+¦fC¾ò ‘í5a}M9}QQ5AQMôƒš²‡¾ò'¾ò3’şwVg–r ÁÕÍ¡}Á•¹‘¥¹œƒ’úoš:Kš~—¾ò3’â7–7–>G¦€¤ì(€Í¡•‘Õ±•±ÕÍ  ¤ì(€½¹Í½±”¹±½œ ‰mÁÕÍ¡tƒšRKš&ç¢Â–ê›–ŞË–B¿–*£¾ò3¦^Ó¦jP€ˆ€¬Ì¹‰…Ñ¡%¹Ñ•ÉÙ…±5¥¸€¬€ˆƒ–"¦J|ˆ¤ì)ô((¼¨€´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´€¨(€¨ƒšÚ#š¿î¢(€¨€´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´€¨¼()•áÁ½ÉĞ™Õ¹Ñ¥½¸Á…ÉÍ•¥5•Ñ„¡…¥I…ÜèÍÑÉ¥¹œğ¹Õ±°¤èì…¥-••Àè‰½½±•…¸ğ¹Õ±°ì…¥I•…Í½¸èÍÑÉ¥¹œğ¹Õ±°ôì(€¥˜€ ……¥I…Ü¤É•ÑÕÉ¸ì…¥-••Àè¹Õ±°°…¥I•…Í½¸è¹Õ±°ôì(€ÑÉäì(€€€½¹ÍĞÁ…ÉÍ•€ô)M=8¹Á…ÉÍ”¡…¥I…Ü¤…Ìì­••Àüè‰½½±•…¸ìÉ•…Í½¸üèÍÑÉ¥¹œôì(€€€É•ÑÕÉ¸ì(€€€€€…¥-••ÀèÑåÁ•½˜Á…ÉÍ•¹­••À€ôôô€‰‰½½±•…¸ˆ€üÁ…ÉÍ•¹­••À€è¹Õ±°°(€€€€€…¥I•…Í½¸èÑåÁ•½˜Á…ÉÍ•¹É•…Í½¸€ôôô€‰ÍÑÉ¥¹œˆ€˜˜Á…ÉÍ•¹É•…Í½¸¹ÑÉ¥´ ¤€üÁ…ÉÍ•¹É•…Í½¸¹ÑÉ¥´ ¤€è¹Õ±°°(€€€ôì(€ô…Ñ ì(€€€É•ÑÕÉ¸ì…¥-••Àè¹Õ±°°…¥I•…Í½¸è¹Õ±°ôì(€ô)ô()•áÁ½ÉĞ™Õ¹Ñ¥½¸¥Ñ•µ	±½¬¡Í½ÕÉ•%èÍÑÉ¥¹œ°¥ĞèÉ•Í¡%Ñ•´°ÌèAÕÍ¡M•ÑÑ¥¹Ì°Í•Äüè¹Õµ‰•È°ÍÕ‰!¥ÑÌèÍÑÉ¥¹mt€ômt¤èÍÑÉ¥¹mtì(€½¹ÍĞ±¥¹•ÌèÍÑÉ¥¹mt€ômtì(€½¹ÍĞÁÉ•™¥à€ôÍ•Ä€ôôôÕ¹‘•™¥¹•€ü€ˆˆ€èÍ•Ä€¬€ˆ¸€ˆì(€½¹ÍĞµ•Ñ„èÍÑÉ¥¹mt€ômÍ½ÕÉ•1…‰•°¡Í½ÕÉ•%¥tì(€½¹ÍĞ­¥¹‘Q…œ€ô¥Ğ¹­¥¹€˜˜¥Ğ¹­¥¹€„ôô€‰™É••‰¥”ˆ€˜˜¥Ğ¹­¥¹€„ôô€‰¹½¥Í”ˆ€ü€¡-%9}1	1}IUm¥Ğ¹­¥¹‘t€üü-%9}1	1m¥Ğ¹­¥¹…Ì½¹Ñ•¹Ñ-¥¹‘t¤€è¹Õ±°ì(€¥˜€¡­¥¹‘Q…œ¤µ•Ñ„¹ÁÕÍ ¡­¥¹‘Q…œ¤ì(€½¹ÍĞÁÉ¥”€ôÌ¹¥¹±Õ‘•AÉ¥”€ü™µÑAÉ¥”¡¥Ğ¤€è¹Õ±°ì(€¥˜€¡ÁÉ¥”¤µ•Ñ„¹ÁÕÍ ¡ÁÉ¥”¤ì(€¥˜€¡Ì¹¥¹±Õ‘•=‰Ñ…¥¸€˜˜¥Ğ¹½‰Ñ…¥¸€˜˜¥Ğ¹½‰Ñ…¥¸€„ôô€‰™É•”ˆ¤ì(€€€µ•Ñ„¹ÁÕÍ ¡=	Q%9}1	1}IUm¥Ğ¹½‰Ñ…¥¹t€üü=	Q%9}1	1m¥Ğ¹½‰Ñ…¥¸…Ì­•å½˜ÑåÁ•½˜=	Q%9}1	1t€üü¥Ğ¹½‰Ñ…¥¸¤ì(€ô(€¥˜€¡Ì¹¥¹±Õ‘••…‘±¥¹”¤ì(€€€½¹ÍĞ‘°€ô™µÑ•…‘±¥¹”¡¥Ğ¤ì(€€€¥˜€¡‘°¤µ•Ñ„¹ÁÕÍ ¡‘°¤ì(€ô(€¥˜€¡ÍÕ‰!¥ÑÌ¹±•¹Ñ ¤µ•Ñ„¹ÁÕÍ  ‹BBûBÓBÿBãFBëBÀè€ˆ€¬ÍÕ‰!¥ÑÌ¹©½¥¸ ˆ¼ˆ¤¤ì(€¥˜€¡‘•Ñ•Ñ1…¹œ¡¥Ğ¹Ñ¥Ñ±”¤€ôôô€‰•¸ˆ€˜˜Ì¹±…¹5½‘”€ôôô€‰…±°ˆ¤µ•Ñ„¹ÁÕÍ  ‰8ˆ¤ì(€¥˜€¡Ì¹¥¹±Õ‘•M½É”€˜˜¥Ğ¹Í½É”¤µ•Ñ„¹ÁÕÍ  ‹BGBÃBïBìè€ˆ€¬5…Ñ ¹É½Õ¹¡¥Ğ¹Í½É”¤¤ì((€±¥¹•Ì¹ÁÕÍ ¡ÁÉ•™¥à€¬¥Ğ¹Ñ¥Ñ±”¹Í±¥” À°€ÄÄÀ¤¤ì(€±¥¹•Ì¹ÁÕÍ  ˆ€€€ˆ€¬µ•Ñ„¹©½¥¸ ˆƒ
+Ü€ˆ¤¤ì(€¥˜€¡Ì¹¥¹±Õ‘•¥I•…Í½¸€˜˜¥Ğ¹…¥I•…Í½¸¤±¥¹•Ì¹ÁÕÍ  ˆ€€ƒÂ~J„€ˆ€¬¥Ğ¹…¥I•…Í½¸¤ì(€¥˜€¡¥Ğ¹½‘•Ì¹±•¹Ñ ¤±¥¹•Ì¹ÁÕÍ  ˆ€€ƒBkBïF;F¿BëBûBĞè€ˆ€¬¥Ğ¹½‘•Ì¹©½¥¸ ˆ€¼€ˆ¤¤ì(€±¥¹•Ì¹ÁÕÍ  ˆ€€€ˆ€¬¥Ğ¹ÕÉ°¤ì(€É•ÑÕÉ¸±¥¹•Ìì)ô((¼¨¨(€¨Q•±•É…´ƒ’âšv‡šÚ#š¿j†³’â+¦fCšb¼€ĞÀäÛ¾ò#š2$UQ´ÄØƒ¦Vÿ–ê›º_¾ò1€¹±•¹Ñ¡€ƒ–>«’òk–?–’Ÿ’â7’òk–?–Â?¾ò'(€¨ƒ¢şg¦3š2$€ĞÀÀÀƒ–"¾ò3Vg–ƒ–6’â«–¶_²›j’ög¦?¦ÿ–7¢â§¢úçV3(€¨¼)•áÁ½ÉĞ½¹ÍĞ5a}5MM}!IL€ô€ĞÀÀÀì((¼¨¨(€¨ƒî·šº×š‚¦Šcj–º÷–ê›’â+V3¾ò#–ö‹–šƒÂ~N˜ƒî´€ÄÈ¼ÌÑƒ¾ò'(€¨ƒš&O–2š^Ûš2'–º¦ŠVg¾ò3šrî#š‚¦Šc’â–ºk’â7’òkšnÓ–º÷¾ò3š&’î—¦?–ëšv—jšº×¦Vÿ–ÂÇšb¿r–º{šº×¦Vÿj’â+V3(€¨¼)½¹ÍĞM59Q}!I}IMIY€ô€ÈĞì((¼¨¨ƒ’âšv‡šv‡n»šâËš~O––÷jš¶šZ¾ò#¢Ş¿RÇ–’Ğ€¬¥Ñ•µ	±½¬ƒj–ƒ¢†3¾ò'¾ò3–"šº×jšr–Â?’â7–>¿–"–6W’ö7€¨¼)•áÁ½ÉĞÑåÁ”	…Ñ¡M•µ•¹Ñ%Ñ•´€ôì¥è¹Õµ‰•ÈìÑ•áĞèÍÑÉ¥¹œôì((¼¨¨ƒ’âšº×–ú–>Gš¶šZ¾ò3’î—–>+–º–2–B¯jšv‡n¸¥ƒŠSŠPƒ–’Ç¢Ò—š2'šº×¦7¢¾W–£¦vƒ¢şg’â«šbƒ–Â€¨¼)•áÁ½ÉĞÑåÁ”	…Ñ¡M•µ•¹Ğ€ôìÑ•áĞèÍÑÉ¥¹œì¥Ñ•µ%‘Ìè¹Õµ‰•Émtôì((¼¨¨ƒî·šº×š‚¦Šc¾òk–>«šr'rj–"š"C–’kšº×š^Ûš&7–ë:Ã¾ò3¦š[šº×’î7Ûšb¿–:šv—j‰…Ñ¡Q¥Ñ±—€¨¼)™Õ¹Ñ¥½¸Í•µ•¹Ñ!•…‘•È¡¥¹‘•àè¹Õµ‰•È°Ñ½Ñ…°è¹Õµ‰•È°Ñ¥Ñ±”èÍÑÉ¥¹œ¤èÍÑÉ¥¹œì(€É•ÑÕÉ¸¥¹‘•à€ôôô€À€üÑ¥Ñ±”€èƒÂ~N˜ƒBŸBÃFFF0€‘í¥¹‘•à€¬€Åô¼‘íÑ½Ñ…±õ€ì)ô((¼¨¨(€¨ƒšRKš&çš¶šZš2$¨«šv‡n»¢úçV0¨«–"šº×(€¨(€¨ƒ’âë’î’æ#–ş¦†ï–"¾òiÍ•¹‘5•ÍÍ…•€ƒš¶šZ¢Ú€ĞÀäØƒš^ØQ•±•É…´ƒnÓš:—–nx!QQ@€ĞÀÃ¾ò3šVÓš&ç’âšv‡¦÷–>G’â7–ë–:ï¾ò0(€¨ƒ¢0µ…áA•É	…Ñ ƒ¦îc¢º“–"À€ÈÃš¾?’â¨‰±½¬ƒ–>#–â›š‚¦Š`¿šv—šê@¿–"šVÀ½$ƒBRÄ¿–Gš6‹‚½UI3¾ò3šî‡š&ç¢öïšbOšê‹–ë(€¨(€¨ƒ–"šÎW¾òk–>«–r£šv‡n»’æ/¦^Ó–"¾ò#îw’â7–r£’â’â«šv‡n»j–ƒ¢†3’â·¦^Ó–"¾ò'¾ò3šº×–ê?’şwš2¾ò3š¾?šºÔƒŠ&±¥µ¥Ó(€¨ƒ¢şS–n{–ó¦3–â›’â+3¢şg’âšº×–2–B¯–N«’êl¥Ñ•µ%“7ŠSŠS–>G¦šZçš6»š¶“š2'šº×–>7¦š#îOšzs¾òh(€¨ƒš"C–*šº×jšv‡n»–dÁÕÍ¡•‘}…Ğƒ–æÛ–"ƒ–ú–>G¢†3¾ò3–’Ç¢Ò—šº×jšv‡n»Vg–r£¦b–"_¦3¦7¢¾W¾ò0(€¨ƒš&’î—–ŞËš"C–*šº×jšv‡n»îw’â7’òk¢Š¯¦7–>G(€¨(€¨ƒ–>«šr'’âšº×š^Û¢úO–ë’â;š^ŸjmÑ¥Ñ±”°€ˆˆ°€¸¸¹‰±½­Ít¹©½¥¸ ‰q¸ˆ¤¹ÑÉ¥´ ¥€ƒ¦C–¶_¢*’â¢Ğ(€¨ƒ¾ò#š‚¦Šc¦ë¢†3šv‡n»’æ/¦^Ó’â’â«¦ë¢†3¾ò3îO–Âû’â7Vg¦ë¢†3¾ò'(€¨¼)•áÁ½ÉĞ™Õ¹Ñ¥½¸ÍÁ±¥Ñ	…Ñ¡%¹Ñ½M•µ•¹ÑÌ (€Ñ¥Ñ±”èÍÑÉ¥¹œ°(€¥Ñ•µÌèÉ•…‘½¹±ä	…Ñ¡M•µ•¹Ñ%Ñ•µmt°(€±¥µ¥Ğ€ô5a}5MM}!IL°(¤è	…Ñ¡M•µ•¹Ñmtì(€¥˜€ …¥Ñ•µÌ¹±•¹Ñ ¤É•ÑÕÉ¸mtì(€½¹ÍĞÉ½ÕÁÌè	…Ñ¡M•µ•¹Ñ%Ñ•µmumt€ômtì(€±•ĞÕÉÉ•¹Ğè	…Ñ¡M•µ•¹Ñ%Ñ•µmt€ômtì(€±•ĞÕÉÉ•¹Ñ1•¸€ô€Àì(€™½È€¡½¹ÍĞ¥Ñ•´½˜¥Ñ•µÌ¤ì(€€€€¼¼ƒšâËš~O¦Vÿ–ê˜€ôƒš‚¦Š`€¬ƒ’â’â«¦ë¢†0€¬ƒšv‡n»š¶šZ€¬ƒšv‡n»’æ/¦^Ój¦ë¢†3¾ò#š¾?–’k’âšv‡–’h€Èƒ’â«–¶_²›¾ò$(€€€½¹ÍĞ¡•…‘•É1•¸€ôÉ½ÕÁÌ¹±•¹Ñ €ôôô€À€ü5…Ñ ¹µ…à¡Ñ¥Ñ±”¹±•¹Ñ °M59Q}!I}IMIY¤€èM59Q}!I}IMIYì(€€€½¹ÍĞ¹•áÑ1•¸€ô¡•…‘•É1•¸€¬€È€¬ÕÉÉ•¹Ñ1•¸€¬¥Ñ•´¹Ñ•áĞ¹±•¹Ñ €¬€È€¨ÕÉÉ•¹Ğ¹±•¹Ñ ì(€€€¥˜€¡ÕÉÉ•¹Ğ¹±•¹Ñ €˜˜¹•áÑ1•¸€ø±¥µ¥Ğ¤ì(€€€€€É½ÕÁÌ¹ÁÕÍ ¡ÕÉÉ•¹Ğ¤ì(€€€€€ÕÉÉ•¹Ğ€ômtì(€€€€€ÕÉÉ•¹Ñ1•¸€ô€Àì(€€€ô(€€€ÕÉÉ•¹Ğ¹ÁÕÍ ¡¥Ñ•´¤ì(€€€ÕÉÉ•¹Ñ1•¸€¬ô¥Ñ•´¹Ñ•áĞ¹±•¹Ñ ì(€ô(€¥˜€¡ÕÉÉ•¹Ğ¹±•¹Ñ ¤É½ÕÁÌ¹ÁÕÍ ¡ÕÉÉ•¹Ğ¤ì(€É•ÑÕÉ¸É½ÕÁÌ¹µ…À ¡É½ÕÀ°¥¹‘•à¤€ôø€¡ì(€€€Ñ•áĞèmÍ•µ•¹Ñ!•…‘•È¡¥¹‘•à°É½ÕÁÌ¹±•¹Ñ °Ñ¥Ñ±”¤°€ˆˆ°É½ÕÀ¹µ…À ¡¥Ñ•´¤€ôø¥Ñ•´¹Ñ•áĞ¤¹©½¥¸ ‰q¹q¸ˆ¥t¹©½¥¸ ‰q¸ˆ¤¹ÑÉ¥´ ¤°(€€€¥Ñ•µ%‘ÌèÉ½ÕÀ¹µ…À ¡¥Ñ•´¤€ôø¥Ñ•´¹¥¤°(€ô¤¤ì)ô((¼¨€´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´€¨(€¨ƒ–6Ïš^Ûš:£¦(€¨€´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´€¨¼()•áÁ½ÉĞ…Íå¹Œ™Õ¹Ñ¥½¸ÁÕÍ¡%¹ÍÑ…¹Ğ¡Í½ÕÉ•%èÍÑÉ¥¹œ°™É•Í èÉ•Í¡%Ñ•µmt¤èAÉ½µ¥Í”ñ¹Õµ‰•Èøì(€½¹ÍĞÌ€ô•ÑAÕÍ¡M•ÑÑ¥¹Ì ¤ì(€¥˜€ …Ì¹•¹…‰±•ñğ€…ÁÕÍ¡¹…‰±•ñğ½¹™¥œ¹ÁÕÍ¡¡…¹¹•°€„ôô€‰Ñ•±•É…´ˆ¤É•ÑÕÉ¸€Àì(€¥˜€ …½¹™¥œ¹Ñ•±•É…µ	½ÑQ½­•¸ñğ€…½¹™¥œ¹Ñ•±•É…µ¡…Ñ%¤É•ÑÕÉ¸€Àì(€¥˜€ …™É•Í ¹±•¹Ñ ¤É•ÑÕÉ¸€Àì((€½¹ÍĞÉÕ±•Ì€ô±½…‘Ñ¥Ù•	±½­IÕ±•Ì ¤ì(€½¹ÍĞÍÕ‰-•åİ½É‘Ì€ô…±°ñì­•åİ½ÉèÍÑÉ¥¹œôø ‰M1P­•åİ½ÉI=4ÍÕ‰ÍÉ¥ÁÑ¥½¹Ìˆ¤¹µ…À ¡È¤€ôøÈ¹­•åİ½É¤ì(€½¹ÍĞ…¹‘¥‘…Ñ•Ì€ô™É•Í ¹™¥±Ñ•È ¡¥Ğ¤€ôøì(€€€¥˜€¡¥Í	±½­•¡ì€¸¸¹¥Ğ°Í½ÕÉ•%ô°ÉÕ±•Ì¤¤É•ÑÕÉ¸™…±Í”ì(€€€É•ÑÕÉ¸Á…ÍÍ•ÍAÕÍ¡¥±Ñ•ÉÌ¡ì€¸¸¹¥Ğ°Í½ÕÉ•%ô°Ì¤ì(€ô¤ì(€½¹ÍĞ‘•‘ÕÁ•È€ôÌ¹‘•‘ÕÁ•	åQ¥Ñ±”€ü¹•ÜQ¥Ñ±••‘ÕÁ•È¡…¹‘¥‘…Ñ•Ì°É••¹ÑAÕÍ¡•‘M••‘Ì¡ÑÉÕ”¤¤€è¹Õ±°ì((€½¹ÍĞ¥¹ÍÑ…¹Ğèì¥ĞèÉ•Í¡%Ñ•´ìÉ•…Í½¸èÍÑÉ¥¹œìÍÕ‰!¥ÑÌèÍÑÉ¥¹mtìÉ½ÕÑ”èAÕÍ¡I½ÕÑ”ğ¹Õ±°õmt€ômtì(€½¹ÍĞ‰…Ñ¡•èEÕ•Õ•%Ñ•µmt€ômtì(€½¹ÍĞÅÕ¥•Ğ€ô¥ÍEÕ¥•Ñ9½Ü¡Ì¤ì(€½¹ÍĞ¡…ÍI½ÕÑ•Ì€ôÌ¹É½ÕÑ•Ìü¹Í½µ” ¡È¤€ôøÈ¹•¹…‰±•¤ì((€™½È€¡½¹ÍĞ¥Ğ½˜…¹‘¥‘…Ñ•Ì¤ì(€€€¥˜€¡‘•‘ÕÁ•Èü¹¥ÍÕÁ±¥…Ñ”¡¥Ğ¤¤½¹Ñ¥¹Õ”ì(€€€½¹ÍĞÍÕ‰!¥ÑÌ€ôµ…Ñ¡MÕ‰ÍÉ¥ÁÑ¥½¹Ì¡¥Ğ°ÍÕ‰-•åİ½É‘Ì¤ì(€€€½¹ÍĞÉ½ÕÑ”€ô¡…ÍI½ÕÑ•Ì€üµ…Ñ¡AÕÍ¡I½ÕÑ”¡¥Ğ°Ì¹É½ÕÑ•Ì¤€è¹Õ±°ì(€€€½¹ÍĞ€ô‘•¥‘”¡¥Ğ°Ì°ÍÕ‰!¥ÑÌ°É½ÕÑ”¤ì((€€€¥˜€¡¹ÁÕÍ €˜˜€…ÅÕ¥•Ğ¤ì(€€€€€¥¹ÍÑ…¹Ğ¹ÁÕÍ ¡ì¥Ğ°É•…Í½¸è¹É•…Í½¸°ÍÕ‰!¥ÑÌ°É½ÕÑ”ô¤ì(€€€€€‘•‘ÕÁ•Èü¹µ…É­M••¸¡¥Ğ¤ì(€€€€€½¹Ñ¥¹Õ”ì(€€€ô(€€€¥˜€¡ÅÕ¥•Ğ€˜˜Ì¹ÅÕ¥•ÑÑ¥½¸€ôôô€‰‘É½Àˆ¤½¹Ñ¥¹Õ”ì(€€€¥˜€¡…¹¹Ñ•É	…Ñ ¡¥Ğ°Ì°¤¤ì(€€€€€‰…Ñ¡•¹ÁÕÍ ¡ì(€€€€€€€¥è¥Ğ¹¥°(€€€€€€€Í½ÕÉ•%°(€€€€€€€¥Ñ•´è¥Ğ°(€€€€€€€ÍÕ‰!¥ÑÌ°(€€€€€€€É½ÕÑ”°(€€€€€€€É•…Í½¸è¹É•…Í½¸ñğ€¡É½ÕÑ”€ül‘íÉ½ÕÑ”¹¹…µ•õt€€è€ˆˆ¤€¬€‹BHƒBÿBûBÓBÇBûFBëBÔˆ°(€€€€€ô¤ì(€€€€€‘•‘ÕÁ•Èü¹µ…É­M••¸¡¥Ğ¤ì(€€€ô(€ô((€€¼¼$ƒ¢¾·’æ'–:ï¦7–s–êW¾òk¢–"g¢kÆïš*O’â7–"Ãj3–B3šÒï–*£’â7–B3š:«¢ú{7¾ò#–š®d	1ƒ–’ë–ƒ¦–’Ÿ’òk–F`ƒj–6–ƒ7¢¾ÓšÎW¾ò$(€¥˜€¡¥¹ÍÑ…¹Ğ¹±•¹Ñ ñğ‰…Ñ¡•¹±•¹Ñ ¤ì(€€€½¹ÍĞÑ…É•ÑÌ€ôl¸¸¹¥¹ÍÑ…¹Ğ¹µ…À ¡à¤€ôøà¹¥Ğ¤°€¸¸¹‰…Ñ¡•¹µ…À ¡Ä¤€ôøÄ¹¥Ñ•´¥tì(€€€½¹ÍĞì¥¹Ñ•É•ÁÑ•ô€ô…İ…¥Ğ™¥±Ñ•ÉAÕÍ¡ÕÁ±¥…Ñ•Í]¥Ñ¡¤ (€€€€€Ñ…É•ÑÌ¹µ…À ¡¥Ğ¤€ôø€¡ì(€€€€€€€¥è¥Ğ¹¥°(€€€€€€€Ñ¥Ñ±”è¥Ğ¹Ñ¥Ñ±”°(€€€€€€€ÍÕµµ…Éäè¥Ğ¹ÍÕµµ…Éä€üü¹Õ±°°(€€€€€€€­¥¹è¥Ğ¹­¥¹€üü¹Õ±°°(€€€€€€€…Ñ•½Éäè¥Ğ¹…Ñ•½Éä€üü¹Õ±°°(€€€€€€€…¹½¹¥…±%è¥Ğ¹…¹½¹¥…±%€üü¹Õ±°°(€€€€€ô¤¤°(€€€€€É••¹ÑAÕÍ¡•‘¹ÑÉ¥•Ì¡•Ñ¥M•ÑÑ¥¹Ì ¤¹…¥•‘ÕÁ]¥¹‘½İ!½ÕÉÌ¤°(€€€€¤ì(€€€¥˜€¡¥¹Ñ•É•ÁÑ•¹±•¹Ñ ¤ì(€€€€€½¹ÍĞ‘É½Á%‘Ì€ô¹•ÜM•Ğ¡¥¹Ñ•É•ÁÑ•¹µ…À ¡à¤€ôøà¹¥Ñ•´¹¥¤¤ì(€€€€€™½È€¡±•Ğ¤€ô¥¹ÍÑ…¹Ğ¹±•¹Ñ €´€Äì¤€øô€Àì¤€´ô€Ä¤ì(€€€€€€€¥˜€¡‘É½Á%‘Ì¹¡…Ì¡¥¹ÍÑ…¹Ñm¥t„¹¥Ğ¹¥¤¤¥¹ÍÑ…¹Ğ¹ÍÁ±¥”¡¤°€Ä¤ì(€€€€€ô(€€€€€™½È€¡±•Ğ¤€ô‰…Ñ¡•¹±•¹Ñ €´€Äì¤€øô€Àì¤€´ô€Ä¤ì(€€€€€€€¥˜€¡‘É½Á%‘Ì¹¡…Ì¡‰…Ñ¡•‘m¥t„¹¥Ñ•´¹¥¤¤‰…Ñ¡•¹ÍÁ±¥”¡¤°€Ä¤ì(€€€€€ô(€€€€€½¹Í½±”¹±½œ¡mÁÕÍ¡t€‘íÍ½ÕÉ•%‘ô$ƒ¢¾·’æ'–:ï¦7š.›š"¨€‘í¥¹Ñ•É•ÁÑ•¹±•¹Ñ¡ôƒšv‡¦7–’5€¤ì(€€€ô(€ô((€¥˜€¡‰…Ñ¡•¹±•¹Ñ €˜˜Ì¹‰…Ñ¡%¹Ñ•ÉÙ…±5¥¸€ø€À¤•¹ÅÕ•Õ”¡‰…Ñ¡•¤ì(€¥˜€¡ÅÕ¥•Ğ€˜˜€¡¥¹ÍÑ…¹Ğ¹±•¹Ñ ñğ‰…Ñ¡•¹±•¹Ñ ¤¤ì(€€€½¹Í½±”¹±½œ (€€€€€mÁÕÍ¡tƒ¦vg¦îcš^ÛšºÔ€‘íÌ¹ÅÕ¥•Ñ!½ÕÉÍ÷¾ò ‘íÌ¹ÅÕ¥•ÑÑ¥½¸€ôôô€‰‘É½Àˆ€ü€‹–ŞË¢ŞÏ¢şˆ€è€‹¢ö³–—šRKš&ä€ˆ€¬‰…Ñ¡•¹±•¹Ñ €¬€ˆƒšv„‰÷¾ò%€°(€€€€¤ì(€ô((¼¼ƒ–6Ïš^Û¦k¦O¢Š¯’â+¦fCš"«š:'jšv‡n»’â7¢÷’â‹¾òk¦f7êŸ¢şošRKš&ç¦b–"_¾ò3š2'–Â?š^Û¦Šw–ê›š‹š‹–>G(€€¼¼ƒšRKš&ç–Ï¦^·š^Û–º’î³’î7Vg–r£¦b–"_¦3¾ò#V3¦v‹šbû’ë3¦b–"_’â´8ƒšv‡7¾ò'¾ò3–>¿š&/–*£3®/–6Ï–>G¦šRKš&ç7(€½¹ÍĞÕÍ•‘Q¡¥Í!½ÕÈ€ôÁÕÍ¡•‘1…ÍÑ!½ÕÈ ¤ì(€½¹ÍĞÁ±…¸€ôÁ±…¹%¹ÍÑ…¹Ğ¡¥¹ÍÑ…¹Ğ¹±•¹Ñ °Ì°ÕÍ•‘Q¡¥Í!½ÕÈ¤ì(€½¹ÍĞÁ¥­•€ô¥¹ÍÑ…¹Ğ¹Í±¥” À°Á±…¸¹Í•¹¤ì(€½¹ÍĞ½Ù•É™±½Ü€ô¥¹ÍÑ…¹Ğ¹Í±¥”¡Á±…¸¹Í•¹¤ì(€¥˜€¡½Ù•É™±½Ü¹±•¹Ñ ¤ì(€€€•¹ÅÕ•Õ”¡½Ù•É™±½Ü¹µ…À ¡ì¥Ğ°É•…Í½¸°ÍÕ‰!¥ÑÌ°É½ÕÑ”ô¤€ôø€¡ì¥è¥Ğ¹¥°Í½ÕÉ•%°¥Ñ•´è¥Ğ°ÍÕ‰!¥ÑÌ°É½ÕÑ”°É•…Í½¸ô¤¤¤ì(€€€½¹Í½±”¹±½œ (€€€€€mÁÕÍ¡t€‘íÍ½ÕÉ•%‘ôƒ–6Ïš^Û¢Ú¦f@€‘í½Ù•É™±½Ü¹±•¹Ñ¡ôƒšv‡¢ö³šRKš&ç¾ò#š¾?¢ö»–6Ïš^Û’â+¦f@€‘íÌ¹µ…áA•É%¹ÍÑ…¹Ñôƒšv‡¾ò3šr³–Â?š^Û–&§’ög¦Šw–ê˜€‘íÁ±…¸¹‰Õ‘•Ñôƒšv‡¾ò%€°(€€€€¤ì(€ô(€¥˜€ …Á¥­•¹±•¹Ñ ¤É•ÑÕÉ¸€Àì((€±•ĞÍ•¹Ğ€ô€Àì(€™½È€¡½¹ÍĞì¥Ğ°É•…Í½¸°ÍÕ‰!¥ÑÌ°É½ÕÑ”ô½˜Á¥­•¤ì(€€€½¹ÍĞÁÉ•™¥à€ôÉ½ÕÑ”ü¹¡•…‘•È€üÉ½ÕÑ”¹¡•…‘•È€¬€ˆƒ
+Ü€ˆ€èÌ¹ÕÍÑ½µ!•…‘•È€üÌ¹ÕÍÑ½µ!•…‘•È€¬€ˆƒ
+Ü€ˆ€è€‹Šj„ƒBwBûBËBÃF<ƒFBÃBßBÓBÃFBÀƒ
+Ü€ˆì(€€€½¹ÍĞ±¥¹•Ì€ômÁÉ•™¥à€¬É•…Í½¸°€ˆˆ°€¸¸¹¥Ñ•µ	±½¬¡Í½ÕÉ•%°¥Ğ°Ì°Õ¹‘•™¥¹•°ÍÕ‰!¥ÑÌ¥tì(€€€½¹ÍĞÑ•áĞ€ô±¥¹•Ì¹©½¥¸ ‰q¸ˆ¤ì(€€€ÑÉäì(€€€€€…İ…¥ĞÍ•¹‘Q•±•É…´¡Ñ•áĞ¤ì(€€€€€½¹ÍĞ¹½Ü€ô¹•Ü…Ñ” ¤¹Ñ½%M=MÑÉ¥¹œ ¤ì(€€€€€ÉÕ¸ ‰UAQ¥Ñ•µÌMPÁÕÍ¡•‘}…Ğ€ô€ü°Ñ¥Ñ±•}­•ä€ô€ü]!I¥€ô€üˆ°¹½Ü°Ñ¥Ñ±•-•ä¡¥Ğ¹Ñ¥Ñ±”¤°¥Ğ¹¥¤ì(€€€€€±½AÕÍ  ‰¥¹ÍÑ…¹Ğˆ°m¥Ğ¹¥‘t°Ñ•áĞ°€Ä°ÑÉÕ”°¹Õ±°°É•…Í½¸¤ì(€€€€€Í•¹Ğ€¬ô€Äì(€€€ô…Ñ €¡•ÉÈ¤ì(€€€€€½¹ÍĞµÍœ€ô•ÉÈ¥¹ÍÑ…¹•½˜ÉÉ½È€ü•ÉÈ¹µ•ÍÍ…”€èMÑÉ¥¹œ¡•ÉÈ¤ì(€€€€€½¹Í½±”¹•ÉÉ½È ‰mÁÕÍ¡tƒ–6Ïš^Ûš:£¦–’Ç¢Ò”èˆ°µÍœ¤ì(€€€€€±½AÕÍ  ‰¥¹ÍÑ…¹Ğˆ°m¥Ğ¹¥‘t°Ñ•áĞ°€À°™…±Í”°µÍœ°É•…Í½¸¤ì(€€€€€‰É•…¬ì(€€€ô(€ô(€¥˜€¡Í•¹Ğ¤½¹Í½±”¹±½œ ‰mÁÕÍ¡t€ˆ€¬Í½ÕÉ•%€¬€ˆƒ–6Ïš^Ûš:£¦€ˆ€¬Í•¹Ğ€¬€ˆƒšv„ˆ¤ì(€É•ÑÕÉ¸Í•¹Ğì)ô((¼¨¨ƒ’úo–B;–>À$ƒ¢†—–º‡¦b–"_¢ÂR£¾òk–¾ç–"k–º‡–º3¦k¢ş–Âkšr«š:£¦¢şjšv‡n»¢›–>G’âš²‡š:£¦–"“–ºk€¨¼)•áÁ½ÉĞ…Íå¹Œ™Õ¹Ñ¥½¸ÁÕÍ¡I•Ù¥•İ•‘	å%‘Ì¡Í½ÕÉ•%èÍÑÉ¥¹œ°¥Ñ•µ%‘Ìè¹Õµ‰•Émt¤èAÉ½µ¥Í”ñ¹Õµ‰•Èøì(€¥˜€ …¥Ñ•µ%‘Ì¹±•¹Ñ ¤É•ÑÕÉ¸€Àì(€½¹ÍĞÌ€ô•ÑAÕÍ¡M•ÑÑ¥¹Ì ¤ì(€¥˜€ …Ì¹•¹…‰±•ñğ€…Ì¹ÁÕÍ¡™Ñ•É	…­™¥±°ñğ€…ÁÕÍ¡¹…‰±•¤É•ÑÕÉ¸€Àì((€½¹ÍĞÁ €ô¥Ñ•µ%‘Ì¹µ…À  ¤€ôø€ˆüˆ¤¹©½¥¸ ˆ°ˆ¤ì(€½¹ÍĞÉ½İÌ€ô…±°ñì(€€€¥è¹Õµ‰•Èì(€€€Ñ¥Ñ±”èÍÑÉ¥¹œì(€€€ÍÕµµ…ÉäèÍÑÉ¥¹œğ¹Õ±°ì(€€€ÕÉ°èÍÑÉ¥¹œì(€€€…Ñ•½ÉäèÍÑÉ¥¹œğ¹Õ±°ì(€€€­¥¹èÍÑÉ¥¹œğ¹Õ±°ì(€€€Í½É”è¹Õµ‰•Èì(€€€½‘•ÌèÍÑÉ¥¹œì(€€€ÁÉ¥”è¹Õµ‰•Èğ¹Õ±°ì(€€€¥Í}™É•”è¹Õµ‰•Èì(€€€½‰Ñ…¥¸èÍÑÉ¥¹œğ¹Õ±°ì(€€€•áÁ¥É•Í}…ĞèÍÑÉ¥¹œğ¹Õ±°ì(€€€ÁÕ‰±¥Í¡•‘}…ĞèÍÑÉ¥¹œğ¹Õ±°ì(€€€…¤èÍÑÉ¥¹œğ¹Õ±°ì(€€€…¹½¹¥…±}¥è¹Õµ‰•Èğ¹Õ±°ì(€ôø (€€€M1P¥°Ñ¥Ñ±”°ÍÕµµ…Éä°ÕÉ°°…Ñ•½Éä°­¥¹°Í½É”°½‘•Ì°ÁÉ¥”°¥Í}™É•”°½‰Ñ…¥¸°•áÁ¥É•Í}…Ğ°ÁÕ‰±¥Í¡•‘}…Ğ°…¤°…¹½¹¥…±}¥(€€€€€€I=4¥Ñ•µÌ]!I¥%8€ ‘íÁ¡ô¤9ÍÑ…ÑÕÌ€ô€…Ñ¥Ù”œ9ÁÕÍ¡•‘}…Ğ%L9U11€°(€€€€¸¸¹¥Ñ•µ%‘Ì°(€€¤ì(€¥˜€ …É½İÌ¹±•¹Ñ ¤É•ÑÕÉ¸€Àì((€½¹ÍĞ™É•Í èÉ•Í¡%Ñ•µmt€ôÉ½İÌ¹µ…À ¡È¤€ôøì(€€€±•Ğ½‘•ÌèÍÑÉ¥¹mt€ômtì(€€€ÑÉäì(€€€€€½‘•Ì€ô)M=8¹Á…ÉÍ”¡È¹½‘•Ì€üü€‰mtˆ¤…ÌÍÑÉ¥¹mtì(€€€ô…Ñ ì(€€€€€½‘•Ì€ômtì(€€€ô(€€€½¹ÍĞ…¥5•Ñ„€ôÁ…ÉÍ•¥5•Ñ„¡È¹…¤¤ì(€€€É•ÑÕÉ¸ì(€€€€€¥èÈ¹¥°(€€€€€Ñ¥Ñ±”èÈ¹Ñ¥Ñ±”°(€€€€€ÕÉ°èÈ¹ÕÉ°°(€€€€€Í½É”èÈ¹Í½É”°(€€€€€½‘•Ì°(€€€€€•áÁ¥É•ÍĞèÈ¹•áÁ¥É•Í}…Ğ°(€€€€€ÁÕ‰±¥Í¡•‘ĞèÈ¹ÁÕ‰±¥Í¡•‘}…Ğ°(€€€€€ÁÉ¥”èÈ¹ÁÉ¥”°(€€€€€¥ÍÉ•”èÈ¹¥Í}™É•”€ôôô€Ä°(€€€€€…¥-••Àè…¥5•Ñ„¹…¥-••À°(€€€€€…¥I•…Í½¸è…¥5•Ñ„¹…¥I•…Í½¸°(€€€€€­¥¹èÈ¹­¥¹°(€€€€€…Ñ•½ÉäèÈ¹…Ñ•½Éä°(€€€€€½‰Ñ…¥¸èÈ¹½‰Ñ…¥¸°(€€€€€ÍÕµµ…ÉäèÈ¹ÍÕµµ…Éä°(€€€€€…¹½¹¥…±%èÈ¹…¹½¹¥…±}¥°(€€€ôì(€ô¤ì((€É•ÑÕÉ¸ÁÕÍ¡%¹ÍÑ…¹Ğ¡Í½ÕÉ•%°™É•Í ¤ì)ô((¼¨€´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´€¨(€¨ƒšRKš&çš:£¦¾ò#–>G¦–&7’ê7š²‡–n{š~”ƒšršZÃ*Ûš€¼ƒšršZÃ–Æ?¢R÷¢¾4€¼ƒšršZÃš:£¦¢–"g¾ò$(€¨€´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´´€¨¼()•áÁ½ÉĞ…Íå¹Œ™Õ¹Ñ¥½¸™±ÕÍ¡	…Ñ ¡™½É”€ô™…±Í”¤èAÉ½µ¥Í”ñ¹Õµ‰•Èøì(€¥˜€ …ÅÕ•Õ”¹±•¹Ñ €˜˜ÁÕÍ¡A•¹‘¥¹MÑ…ÑÌ ¤¹Á•¹‘¥¹œ€ôôô€À¤É•ÑÕÉ¸€Àì(€€¼¼ƒ–ºkš^Û–f£’â+š&/–*£3®/–6Ï–>G¦7j–>¿¢÷–B3š^Û¢šš"C¾òk–B3’âš^Û–"ï–>«šX¢º“’âš²‡¾ò1™±ÕÍ£¾ò3–B›–"g–B3’âš&ç’òk¢Š¯–>G’â“š²„(€¥˜€¡™±ÕÍ¡¥¹œ¤É•ÑÕÉ¸€Àì(€™±ÕÍ¡¥¹œ€ôÑÉÕ”ì(€ÑÉäì(€€€É•ÑÕÉ¸…İ…¥Ğ™±ÕÍ¡	…Ñ¡%¹¹•È¡™½É”¤ì(€ô™¥¹…±±äì(€€€™±ÕÍ¡¥¹œ€ô™…±Í”ì(€ô)ô()…Íå¹Œ™Õ¹Ñ¥½¸™±ÕÍ¡	…Ñ¡%¹¹•È¡™½É”è‰½½±•…¸¤èAÉ½µ¥Í”ñ¹Õµ‰•Èøì(€¥˜€ …ÅÕ•Õ”¹±•¹Ñ €˜˜ÁÕÍ¡A•¹‘¥¹MÑ…ÑÌ ¤¹Á•¹‘¥¹œ€ôôô€À¤É•ÑÕÉ¸€Àì(€½¹ÍĞÌ€ô•ÑAÕÍ¡M•ÑÑ¥¹Ì ¤ì(€¥˜€ …Ì¹•¹…‰±•ñğ€…ÁÕÍ¡¹…‰±•¤É•ÑÕÉ¸€Àì(€¥˜€ …™½É”€˜˜¥ÍEÕ¥•Ñ9½Ü¡Ì¤¤É•ÑÕÉ¸€Àì((€½¹ÍĞ‰Õ‘•Ğ€ô5…Ñ ¹µ…à À°Ì¹µ…áA•É!½ÕÈ€´ÁÕÍ¡•‘1…ÍÑ!½ÕÈ ¤¤ì(€¥˜€ …‰Õ‘•Ğ¤É•ÑÕÉ¸€Àì((€€¼¼ƒ’î;–êO¦3¢º“¦Š¾ò#’â7šb¿’î;––¶cšVÃî¦0ÍÁ±¥—¾ò'¾òk¢Ş£¢şo¢/–—–êL€¼ƒ–Ïš:'–7š&O–òš:£¦š^Û¾ò3––¶c¦
+’î÷–>¿¢÷šb¿¦ëj(€½¹ÍĞÉ…İQ…­”€ô±…¥µA•¹‘¥¹œ¡5…Ñ ¹µ¥¸¡Ì¹µ…áA•É	…Ñ °‰Õ‘•Ğ¤¤ì(€¥˜€ …É…İQ…­”¹±•¹Ñ ¤É•ÑÕÉ¸€Àì(€€¼¼ƒ¢º“¦Š–ŞËî?š.ÿ–"Ã¾òk’î;¢şg¦3–ò–/’â7º‡š*o’î’æ#¦Rg¾ò1™¥¹…±±äƒ¦÷¢šš*+¢şcšÊ‡š"C–*–’Bj¢º“¦Š¦+šRûš:'¾ò0(€€¼¼ƒ–B›–"g¢şg’êošv‡n»¢š¶'’â’â«šr¾ò Ôƒ–"¦J¾ò'š&7–>¿¢÷¢Š¯¦7¢¾W–ò–âã’æ’â7¢÷–7–K–"ÀÙ½¥™±ÕÍ¡	…Ñ  ¥€(€€¼¼ƒ–>cš"@Õ¹¡…¹‘±•‘I•©•Ñ¥½»¾ò#–ºkš^Û–f£¦
+¢úç’æ¢†—’ê…Ñ£¾ò3¢şg¦3–s’ö?¦+šRû¾ò'(€ÑÉäì(€€€É•ÑÕÉ¸…İ…¥Ğ‘•±¥Ù•É±…¥µ•‘	…Ñ ¡É…İQ…­”°Ì¤ì(€ô™¥¹…±±äì(€€€É•±•…Í•±…¥µÌ¡É…İQ…­”¹µ…À ¡Ä¤€ôøÄ¹¥¤¤ì(€ô)ô((¼¨¨(€¨ƒ¢º“¦Š’æ/–B;j–£¦£–Ş—’ös¾òk’ê3š²‡–n{š~”ƒŠHƒš‚¦Š`½$ƒ–:ï¦4ƒŠHƒš2'šv‡n»¢úçV3–"šºÔƒŠHƒ¦Cšº×–>G¦–æÛ¦Cšº×¢B÷–êO(€¨ƒ¢º“¦ŠRÇ¢ÂR£šZçj™¥¹…±±äƒî’â¦+šRû¾ò3¢şg¦3’â7–ş¾ò#’æ’â7¢¾—¾ò'¢«–ŞÄÉ•±•…Í•±…¥µÏ(€¨¼)…Íå¹Œ™Õ¹Ñ¥½¸‘•±¥Ù•É±…¥µ•‘	…Ñ ¡É…İQ…­”èEÕ•Õ•%Ñ•µmt°ÌèAÕÍ¡M•ÑÑ¥¹Ì¤èAÉ½µ¥Í”ñ¹Õµ‰•Èøì(€€¼¼ƒ’ê3š²‡–n{š~”¾ò3¦ÿ–73¦b–"_¶'–úšr¦^Ó¢Š¯R£š"ß–Ï¦^´€¼ƒ–*ƒ’ê–Æ?¢R÷¢¾4€¼ƒ–B;–>À$ƒ–"“¦v{š?–"§7’î7Û–>G–ë–:ì(€½¹ÍĞ¥‘Ì€ôÉ…İQ…­”¹µ…À ¡Ä¤€ôøÄ¹¥¤ì(€½¹ÍĞÁ €ô¥‘Ì¹µ…À  ¤€ôø€ˆüˆ¤¹©½¥¸ ˆ°ˆ¤ì(€½¹ÍĞ‘‰I½İÌ€ô…±°ñì(€€€¥è¹Õµ‰•Èì(€€€Í½ÕÉ•}¥èÍÑÉ¥¹œì(€€€Ñ¥Ñ±”èÍÑÉ¥¹œì(€€€ÍÕµµ…ÉäèÍÑÉ¥¹œğ¹Õ±°ì(€€€ÕÉ°èÍÑÉ¥¹œì(€€€…Ñ•½ÉäèÍÑÉ¥¹œğ¹Õ±°ì(€€€­¥¹èÍÑÉ¥¹œğ¹Õ±°ì(€€€Í½É”è¹Õµ‰•Èì(€€€½‘•ÌèÍÑÉ¥¹œì(€€€ÁÉ¥”è¹Õµ‰•Èğ¹Õ±°ì(€€€¥Í}™É•”è¹Õµ‰•Èì(€€€½‰Ñ…¥¸èÍÑÉ¥¹œğ¹Õ±°ì(€€€•áÁ¥É•Í}…ĞèÍÑÉ¥¹œğ¹Õ±°ì(€€€ÁÕ‰±¥Í¡•‘}…ĞèÍÑÉ¥¹œğ¹Õ±°ì(€€€ÁÕÍ¡•‘}…ĞèÍÑÉ¥¹œğ¹Õ±°ì(€€€ÍÑ…ÑÕÌèÍÑÉ¥¹œì(€€€…¤èÍÑÉ¥¹œğ¹Õ±°ì(€€€…¹½¹¥…±}¥è¹Õµ‰•Èğ¹Õ±°ì(€ôø (€€€M1P¥°Í½ÕÉ•}¥°Ñ¥Ñ±”°ÍÕµµ…Éä°ÕÉ°°…Ñ•½Éä°­¥¹°Í½É”°½‘•Ì°ÁÉ¥”°¥Í}™É•”°½‰Ñ…¥¸°•áÁ¥É•Í}…Ğ°ÁÕ‰±¥Í¡•‘}…Ğ°ÁÕÍ¡•‘}…Ğ°ÍÑ…ÑÕÌ°…¤°…¹½¹¥…±}¥(€€€€€€I=4¥Ñ•µÌ]!I¥%8€ ‘íÁ¡ô¥€°€(€€€€¸¸¹¥‘Ì°(€€¤ì(€½¹ÍĞÉ½İ5…À€ô¹•Ü5…À¡‘‰I½İÌ¹µ…À ¡È¤€ôømÈ¹¥°Ét¤¤ì(€½¹ÍĞÉÕ±•Ì€ô±½…‘Ñ¥Ù•	±½­IÕ±•Ì ¤ì(€½¹ÍĞÍÕ‰-•åİ½É‘Ì€ô…±°ñì­•åİ½ÉèÍÑÉ¥¹œôø ‰Í•±•Ğ­•åİ½É™É½´ÍÕ‰ÍÉ¥ÁÑ¥½¹Ìˆ¤¹µ…À ¡È¤€ôøÈ¹­•åİ½É¤ì(€½¹ÍĞ¡…ÍI½ÕÑ•Ì€ôÌ¹É½ÕÑ•Ìü¹Í½µ” ¡È¤€ôøÈ¹•¹…‰±•¤ì((€½¹ÍĞÉ•™É•Í¡•èEÕ•Õ•%Ñ•µmt€ômtì(€™½È€¡½¹ÍĞÄ½˜É…İQ…­”¤ì(€€€½¹ÍĞÈ€ôÉ½İ5…À¹•Ğ¡Ä¹¥¤ì(€€€€¼¼ƒ¢.”ã^[{.KˆŞZÙYÊûÈZh.kX¾ŠùRşh˜¾XªXŠ™šNûÈh‰n[{.X[>™zÒş[{.hêûÈÎ‹{>‹ø~ûÉ¾ˆº^iŠşYÊ[©>KŠŞX‰KŠ^jÎhÈiÈikx«nh˜xŞj8 ¢–b‚"ÇÂ"ç7FGW2ÓÒ&7F—fR"ÇÂ"çW6†VEöBÓÒçVÆÂ’6öçF–çVS°¢–b†—4&Æö6¶VB‡"Â'VÆW2’’6öçF–çVS°¢ÆWB6öFW3¢7G&–æuµÒÒµÓ°¢G'’°¢6öFW2Ò¥4ôâç'6R‡"æ6öFW2óò%µÒ"’27G&–æuµÓ°¢Ò6F6‚°¢6öFW2ÒµÓ°¢Ğ¢6öç7B”ÖWFÒ'6T”ÖWF‡"æ’“°¢6öç7Bg&W6ƒ¢g&W6„—FVÒÒ°¢–C¢"æ–BÀ¢F—FÆS¢"çF—FÆRÀ¢W&Ã¢"çW&ÂÀ¢66÷&S¢"ç66÷&RÀ¢6öFW2À¢W‡—&W4C¢"æW‡—&W5öBÀ¢V&Æ—6†VDC¢"çV&Æ—6†VEöBÀ¢&–6S¢"ç&–6RÀ¢—4g&VS¢"æ—5ög&VRÓÓÒÀ¢”¶VW¢”ÖWFæ”¶VWÀ¢•&V6öã¢”ÖWFæ•&V6öâÀ¢¶–æC¢"æ¶–æBÀ¢6FVv÷'“¢"æ6FVv÷'’À¢ö'F–ã¢"æö'F–âÀ¢7VÖÖ'“¢"ç7VÖÖ'’À¢6æöæ–6Ä–C¢"æ6æöæ–6Åö–BÀ¢Ó°¢–b‚76W5W6„f–ÇFW'2‡²ââæg&W6‚Â6÷W&6T–C¢"ç6÷W&6Uö–BÒÂ2’’6öçF–çVS°¢6öç7B7V$†—G2ÒÖF6…7V'67&—F–öç2†g&W6‚Â7V$¶W—v÷&G2“°¢6öç7B&÷WFRÒ†5&÷WFW2òÖF6…W6…&÷WFR†g&W6‚Â2ç&÷WFW2’¢çVÆÃ°¢6öç7BBÒFV6–FR†g&W6‚Â2Â7V$†—G2Â&÷WFR“°¢–b‚6äVçFW$&F6‚†g&W6‚Â2ÂB’’6öçF–çVS°¢&Vg&W6†VBçW6‚‡²–C¢"æ–BÂ6÷W&6T–C¢"ç6÷W&6Uö–BÂ—FVÓ¢g&W6‚Â7V$†—G2Â&÷WFRÂ&V6öã¢ç&V6öâÒ“°¢Ğ ¢ÆWBF¶RÒ&Vg&W6†VC°¢–b‡2æFVGWT'•F—FÆRbb&Vg&W6†VBæÆVæwF‚’°¢6öç7BVçG&–W2Ò&Vg&W6†VBæÖ‚‡’Óâ‡²F—FÆS¢æ—FVÒçF—FÆRÂÒ’“°¢6öç7BFVGWW"ÒæWrF—FÆTFVGWW"†VçG&–W2Â&V6VçEW6†VE6VVG2†fÇ6R’“°¢F¶RÒµÓ°¢f÷"†6öç7BVçG'’öbVçG&–W2’°¢–b†FVGWW"æ—4GWÆ–6FR†VçG'’’’6öçF–çVS°¢FVGWW"æÖ&µ6VVâ†VçG'’“°¢F¶RçW6‚†VçG'’ç“°¢Ğ¢Ğ¢òò’ŠúŞK˜Xë¾˜xŞûÉ®iI.h›Xù˜X˜ŞXhŞKˆî[{.hê˜Šë[Ù^jùNZûKˆjÊûÈÎ™‹.8ÎYÎkK¾XªKˆŞYÎhê®‹éî8Ş˜xŞZHŞ‹Ûx+€¢–b‡F¶RæÆVæwF‚’°¢6öç7B²–çFW&6WFVBÒÒv—Bf–ÇFW%W6„GWÆ–6FW5v—F„’€¢F¶RæÖ‚‡’Óâ‡°¢–C¢æ–BÀ¢F—FÆS¢æ—FVÒçF—FÆRÀ¢7VÖÖ'“¢æ—FVÒç7VÖÖ'’óòçVÆÂÀ¢¶–æC¢æ—FVÒæ¶–æBóòçVÆÂÀ¢6FVv÷'“¢æ—FVÒæ6FVv÷'’óòçVÆÂÀ¢6æöæ–6Ä–C¢æ—FVÒæ6æöæ–6Ä–BóòçVÆÂÀ¢Ò’’À¢&V6VçEW6†VDVçG&–W2†vWD•6WGF–æw2‚’æ”FVGWv–æF÷t†÷W'2’À¢“°¢–b†–çFW&6WFVBæÆVæwF‚’°¢6öç7BG&÷–G2ÒæWr6WB†–çFW&6WFVBæÖ‚‡‚’Óâ‚æ—FVÒæ–B’“°¢F¶RÒF¶Ræf–ÇFW"‚‡’ÓâG&÷–G2æ†2‡æ–B’“°¢6öç6öÆRæÆör†·W6…ÒiI.h›’’ŠúŞK˜Xë¾˜xŞhºnhŠ¢G¶–çFW&6WFVBæÆVæwF‡ÒiÚ˜xŞZHÖ“°¢Ğ¢Ğ¢òò‹ùh›˜xÎŠ*¾K¨ÎjÊY¹îiúRòXë¾˜xŞhÊhèy¨NiÚyºîKˆŞKÉ®XhŞXùûÉ®h¨®Zè>KºÎy¨N[è^XùŠÎXŠhèûÈÎXŠ¾yYYÊŠ˜xÎXùh‰X;^[€¢6öç7BF¶T–G2ÒæWr6WB‡F¶RæÖ‚‡’Óâæ–B’“°¢6öç7BF—66&FVBÒ&uF¶Ræf–ÇFW"‚‡’ÓâF¶T–G2æ†2‡æ–B’’æÖ‚‡’Óâæ–B“°¢–b†F—66&FVBæÆVæwF‚’&VÖ÷fUVæF–ær†F—66&FVB“°¢–b‚F¶RæÆVæwF‚’&WGW&â°¢òòjøşiÚiÚyºîXXk‹.iù>h‰KˆYÙ~xºÎz¸¾jÚ>ih~ûÉ¾‹zşyKZKN[îK¨îZè>Kˆ¾™Ú.˜*>KˆiÚûÈÎXˆ~jë^i{nKˆŞˆ;ŞŠ*¾Xˆ~[È ¢6öç7B&VæFW&VC¢&F6…6VvÖVçD—FVÕµÒÒF¶RæÖ‚‡Â’’Óâ°¢6öç7BÆ–æW3¢7G&–æuµÒÒµÓ°¢–b††5&÷WFW2bbç&÷WFR’Æ–æW2çW6‚†²G·ç&÷WFRæ†VFW"ÇÂç&÷WFRææÖWÕÖ“°¢Æ–æW2çW6‚‚ââæ—FVÔ&Æö6²‡ç6÷W&6T–BÂæ—FVÒÂ2Â’²Âç7V$†—G2óòµÒ’“°¢&WGW&â²–C¢æ–BÂFW‡C¢Æ–æW2æ¦ö–â‚%Æâ"’Ó°¢Ò“°¢6öç7B&F6…F—FÆRÒ2æ7W7FöÔ†VFW ¢òG·2æ7W7FöÔ†VFW'Ò+r
+-íM­‚G·F¶RæÆVæwF‡Ò– ¢¢	ù:b	İí-½Rİ]íM­‚‚G·F¶RæÆVæwF‡Ò–°¢òòhÈiÚyºî‹ëyXÎXˆ~jë^ûÈKˆjëR(šBÔ…ôÔU54tUô4„%>ûÈûÉ®Xú®iÈKˆjë^i{nKˆîiz~ŠÎK‹®˜	ZÙ~ˆ¨.Kˆˆ{@¢6öç7B6VvÖVçG2Ò7Æ—D&F6„–çFõ6VvÖVçG2†&F6…F—FÆRÂ&VæFW&VBÂÔ…ôÔU54tUô4„%2“°¢6öç7B'”–BÒæWrÖ‡F¶RæÖ‚‡’Óâ·æ–BÂÒ’“° ¢ÆWB6VçD6÷VçBÒ°¢f÷"†6öç7B¶–æFW‚Â6VvÖVçEÒöb6VvÖVçG2æVçG&–W2‚’’°¢6öç7B6VvÖVçD—FV×2Ò6VvÖVçBæ—FVÔ–G2æÖ‚†–B’Óâ'”–BævWB†–B’“°¢6öç7B6VvÖVçD–G2Ò6VvÖVçD—FV×2æÖ‚‡’Óâæ–B“°¢–b‡6VvÖVçBçFW‡BæÆVæwF‚âÔ…ôÔU54tUô4„%2bb6VvÖVçD–G2æÆVæwF‚ÓÓÒ’°¢òòXÙ^KŠ®iÚyºîˆz®[{[‹h^™[şûÈÎXˆ~KˆŞXªûÉ®xZ~j~XùX{®Xë¾8.hÚ.iÚ^KˆiÚiˆîzîy¨BC²Æ7EöW'&÷.ûÈkK˜^ZK‹J^ûÈûÈÀ¢òòjùN™Ù›¹KŠ.hè[Ë®ûÈÎK™şˆ;ŞYÊ™Ú.iÛşKˆ®yÈ¾Šx8 ¢6öç6öÆRçv&â€¢·W6…ÒiÚyºâG·6VvÖVçD–G5³×ÒXÙ^iÚjÚ>ihrG·6VvÖVçBçFW‡BæÆVæwF‡ÒZÙ~zÊnûÈÎ‹h^‹ørG´Ô…ôÔU54tUô4„%7ŞûÈÎXúşˆ;ŞŠ*²FVÆVw&Òh¹.{¹ÖÀ¢“°¢Ğ¢G'’°¢v—B6VæEFVÆVw&Ò‡6VvÖVçBçFW‡B“°¢6öç7Bæ÷rÒæWrFFR‚’çFô•4õ7G&–ær‚“°¢òòXù˜h‰X©şYâ¢®z¸¾X‹²¢®‰Ş[©>ûÈYÎKˆKŠ®K¨¾XªûÈûÉ®XŠ[è^XùŠÂ²XŠŠêNš(b²j~ŠëW6†VEöNûÈÎXú®™(Zû’¢®iÊÎjëR¢®y¨NiÚyºî8 ¢òò[Jk¨>z©~Xú2Ò8ÆfWF6‚‹ùNY¹î8ŞX‹8ÎK¨¾XªhùKªN8ŞK˜¾™{NûÈÎ[{.{¸şXè¾X‹iÈ[şûÉ°¢òò‹ùjë^z©~Xú>˜xÎŠ*¾iØhèûÈÎzyşiÉşX‹iÉşYîYÎKˆiÚKÉ®Š*¾˜xŞikŠêNš(nXhŞXùKˆjÊ(	N(	Nhê˜ŠúŞK˜iŠòBÖÆV7BÖöæ6^ûÈÀ¢òòŠxFö72öFWÆ÷’æÖN8Îhê˜ŠúŞK˜8Ş8 ¢G‚‚‚’Óâ°¢f÷"†6öç7Böb6VvÖVçD—FV×2’°¢'Vâ‚%UDDR—FV×24UBW6†VEöBÒòÂF—FÆUö¶W’Òòt„U$R–BÒò"Âæ÷rÂF—FÆT¶W’‡æ—FVÒçF—FÆR’Âæ–B“°¢Ğ¢&VÖ÷fUVæF–ær‡6VvÖVçD–G2“°¢ÆöuW6‚‚&&F6‚"Â6VvÖVçD–G2Â6VvÖVçBçFW‡BÂ6VvÖVçD—FV×2æÆVæwF‚ÂG'VRÂçVÆÂÂ7VÖÖ&—¦U&V6öç2‡6VvÖVçD—FV×2æÖ‚‡’Óâç&V6öâ’’“°¢Ò“°¢6VçD6÷VçB³Ò6VvÖVçD—FV×2æÆVæwFƒ°¢Ò6F6‚†W'"’°¢6öç7B×6rÒW'"–ç7Fæ6VöbW'&÷"òW'"æÖW76vR¢7G&–ær†W'"“°¢6öç7Bv†W&RÒ6VvÖVçG2æÆVæwF‚âòzÊÂG¶–æFW‚²ÒòG·6VvÖVçG2æÆVæwF‡Òjë^ûÈ‚G·6VvÖVçD–G2æÆVæwF‡ÒiÚûÈ–¢G·6VvÖVçD–G2æÆVæwF‡ÒiÚ°¢6öç6öÆRæW'&÷"‚%·W6…ÒiI.h›hê˜ZK‹J^ûÈ‚"²v†W&R².ûÈ“¢"Â×6r“°¢ÆöuW6‚‚&&F6‚"Â6VvÖVçD–G2Â6VvÖVçBçFW‡BÂÂfÇ6RÂ×6rÂ7VÖÖ&—¦U&V6öç2‡6VvÖVçD—FV×2æÖ‚‡’Óâç&V6öâ’’“°¢òòZK‹J^Xú®[ÛY8Ò¢®iÊÎjëR¢®ûÉ®hÈXúş˜xŞŠùRòkK˜^ZK‹J^Xˆn{¾ZHNynûÈÎ[{.h‰X©şjë^‰Ş˜xÎy¨NiÚyºîKˆŞKÉ®Y¹î™‰ş8KˆŞKÉ®˜xŞXù¢6öç7BW&ÖæVçBÒ—5W&ÖæVçEFVÆVw&ÔW'&÷"†W'"“°¢6öç7B&WG'–&ÆRÒÖ&µVæF–ætf–ÇW&R‡6VvÖVçD–G2ÂW'"“°¢–b‡W&ÖæVçB’°¢6öç6öÆRçv&â€¢·W6…ÒG·v†W&WÒYŞKŠŞkK˜^ZK‹J^ûÈƒG‡‚˜XŞ{Úîh
+~™zîš)ûÈÎKˆŞŠêGFV×G>8KˆŞXhŞ˜xŞŠù^ûÈÆÆ7EöW'&÷"[{.ŠëXZRW6…÷VæF–æ~ûÈ“¢°¢6VvÖVçD–G2æ¦ö–â‚"Â"’À¢“°¢Ğ¢6öç7Bv—fUWÒ6VvÖVçD—FV×2æf–ÇFW"‚‡’Óâ&WG'–&ÆRæ†2‡æ–B’bbW&ÖæVçB“°¢–b†v—fUWæÆVæwF‚’°¢6öç6öÆRçv&â€¢·W6…ÒG¶v—fUWæÆVæwF‡ÒiÚ‹ùî{ºŞZK‹JRG´Ô…õ4TäEôEDTÕE7ÒjÊûÈÎiKî[È>˜xŞŠù^ûÈ†Æ7EöW'&÷"[{.ŠëXZRW6…÷VæF–æ~ûÈ“¢°¢v—fUWæÖ‚‡’Óâæ–B’æ¦ö–â‚"Â"’À¢“°¢Ğ¢òòŠêNš(n{¹şKˆyKfÇW6„&F6„–ææW"y¨Bf–æÆÇ’˜x®iKîûÉ®ZK‹J^y¨NKˆ¾KˆjÊfÇW6‚z¸¾X‹¾ˆ;Ş˜xŞŠù^ûÈÎKˆŞ[ø^zØzyşiÉşX‹iÉğ¢VWVRçVç6†–gB‚ââç6VvÖVçD—FV×2æf–ÇFW"‚‡’Óâ&WG'–&ÆRæ†2‡æ–B’’“°¢Ğ¢Ğ ¢–b‡6VçD6÷VçB’°¢6öç6öÆRæÆör‚%·W6…ÒiI.h›hê˜"²6VçD6÷VçB²"iÚ"²‡6VvÖVçG2æÆVæwF‚âò.ûÈXˆb"²6VvÖVçG2æÆVæwF‚²"jë^ûÈ’"¢""’“°¢Ğ¢&WGW&â6VçD6÷VçC°§Ğ ¢ò¢ÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒ ¢¢hê˜Šë[Ù^Kˆîx«nh¢¢ÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒ¢ğ ¢ò¢¢h¨®Kˆh›iÚyºîy¨NYŞKŠŞXéşYºXè¾h‰KˆŠÎiŠhûÉ®Xë¾hè‹zşyKX˜Ş{È8h¨®8Îš¹Xˆbs8Ş[Ù.Kˆh‰8Îš¹Xˆn8ŞûÈÎXhŞhÈiÚi[hé.[¨ş8"¢ğ¦gVæ7F–öâ7VÖÖ&—¦U&V6öç2‡&V6öç3¢‡7G&–ærÂVæFVf–æVB•µÒ“¢7G&–ær°¢6öç7B6÷VçG2ÒæWrÖÇ7G&–ærÂçVÖ&W#â‚“°¢f÷"†6öç7B"öb&V6öç2’°¢6öç7B¶W’Ò‡#òçG&–Ò‚’ÇÂ-	"ıíMí­R"’ç&WÆ6R‚õåÅµµåÅÕÒµÅÕÇ2¢òÂ""’ç&WÆ6R‚ı	-½í­’½µÇ2¥ÆB²òÂ-	-½í­’½²"“°¢6÷VçG2ç6WB†¶W’Â†6÷VçG2ævWB†¶W’’óò’²“°¢Ğ¢&WGW&â²ââæ6÷VçG2æVçG&–W2‚•Ğ¢ç6÷'B‚†Â"’Óâ%³ÒÒ³Ò¢æÖ‚…¶²ÂåÒ’Óâ²²""²â¢æ¦ö–â‚"+r"“°§Ğ ¦gVæ7F–öâÆöuW6‚€¢¶–æC¢7G&–ærÀ¢–G3¢çVÖ&W%µÒÀ¢FW‡C¢7G&–ærÀ¢6÷VçC¢çVÖ&W"À¢ö³¢&ööÆVâÀ¢W'&÷#¢7G&–ærÂçVÆÂÀ¢&V6öã¢7G&–ærÂçVÆÂÒçVÆÂÀ¢“¢fö–B°¢'Vâ€¢$”å4U%B”åDòW6…öÆör†¶–æBÂ—FVÕö–G2ÂFW‡BÂ6÷VçBÂö²ÂW'&÷"Â&V6öâÂ7&VFVEöB’dÅTU2ƒòÂòÂòÂòÂòÂòÂòÂò’"À¢¶–æBÀ¢¥4ôâç7G&–æv–g’†–G2’À¢FW‡Bç6Æ–6RƒÂC’À¢6÷VçBÀ¢ö²ò¢À¢W'&÷#òç6Æ–6RƒÂC’óòçVÆÂÀ¢&V6öãòç6Æ–6RƒÂ3’óòçVÆÂÀ¢æWrFFR‚’çFô•4õ7G&–ær‚’À¢“°§Ğ ¦W‡÷'BgVæ7F–öâ&V6VçEW6„Æör†Æ–Ö—BÒ3’°¢&WGW&âÆÃÇ°¢–C¢çVÖ&W#°¢¶–æC¢7G&–æs°¢—FVÕö–G3¢7G&–æs°¢FW‡C¢7G&–æs°¢6÷VçC¢çVÖ&W#°¢ö³¢çVÖ&W#°¢W'&÷#¢7G&–ærÂçVÆÃ°¢&V6öã¢7G&–ærÂçVÆÃ°¢7&VFVEöC¢7G&–æs°¢Óâ‚%4TÄT5B¢e$ôÒW6…öÆörõ$DU"%’–BDU42Ä”Ô•Bò"ÂÆ–Ö—B“°§Ğ ¦W‡÷'BgVæ7F–öâW6…7FG2‚’°¢6öç7B6–æ6RÒæWrFFR„FFRææ÷r‚’Ò5ócó’çFô•4õ7G&–ær‚“°¢6öç7BF’ÒæWrFFR„FFRææ÷r‚’ÒƒeóCó’çFô•4õ7G&–ær‚“°¢6öç7BVæF–ærÒW6…VæF–æu7FG2‚“°¢&WGW&â°¢W6†VDÆ7D†÷W#¢W6†VDÆ7D†÷W"‚’À¢W6†VDÆ7C#Fƒ ¢vWCÇ²ã¢çVÖ&W"Óâ‚%4TÄT5B4õTåB‚¢’2âe$ôÒ—FV×2t„U$RW6†VEöB•2äõBåTÄÂäBW6†VEöBãÒò"ÂF’“òæâóòÀ¢F÷FÅW6†VC¢vWCÇ²ã¢çVÖ&W"Óâ‚%4TÄT5B4õTåB‚¢’2âe$ôÒ—FV×2t„U$RW6†VEöB•2äõBåTÄÂ"“òæâóòÀ¢òò™‰şX‰~˜xÎ‹ùˆ;ŞXùy¨NiÚi[ûÉ®KˆŞY
+¾8Î[{.iKî[È>˜xŞŠù^8ŞKˆî8ÎkK˜^ZK‹J^8ŞûÈÎ˜*>KŠNKŠ®XÙ^xºÎi«N™Ë.ûÈÎY
+nX‰i[Nh›ZK‹J^KÉ®yÈ¾‹[~iÚ^KˆXˆ~jÚ>[‹€¢VWVVC¢VæF–ærçVæF–ærÀ¢v—fVåW¢VæF–æræv—fVåWÀ¢W&ÖæVçFÇ”f–ÆVC¢VæF–ærçW&ÖæVçFÇ”f–ÆVBÀ¢Æ7D†÷W$Æöw3¢vWCÇ²ã¢çVÖ&W"Óâ‚%4TÄT5B4õTåB‚¢’2âe$ôÒW6…öÆört„U$R7&VFVEöBãÒò"Â6–æ6R“òæâóòÀ¢f–ÇW&W3¢vWCÇ²ã¢çVÖ&W"Óâ‚%4TÄT5B4õTåB‚¢’2âe$ôÒW6…öÆört„U$Rö²ÒäB7&VFVEöBãÒò"ÂF’“òæâóòÀ¢Ó°§Ğ ¢ò¢ÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒ ¢¢š(NŠxûÉ®hÈ[Ù>X˜ŞXZZY~hê˜zÙ¾˜iÚK»nzé~Kˆ˜ŞûÈÎ[›n{¹X{®YN{»N[ªnhºnhŠ®Šø®ijĞ¢¢ÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒÒí---------------------------------------- */
 
 export function previewPush(limit = 6): {
   instant: string[];
@@ -1611,20 +819,20 @@ export function previewPush(limit = 6): {
   queued: number;
   scanned: number;
   matched: number;
-  /** å¤Ÿæ ¼ã€Œå³æ—¶ã€çš„æ€»æ¡æ•°ï¼ˆä¸å—å±•ç¤ºæ¡æ•°é™åˆ¶ï¼‰ */
+  /** æ˜Ÿæ€¯ã€Œå³æ—¶ã€çš„æ€»æ¡æ•°ï¼ˆä¸å«å•ç‹¬æš´éœ²çš„æ¡æ•°ï¼‰ */
   instantTotal: number;
-  /** æŒ‰æ¯è½®å³æ—¶ä¸Šé™ä¸å°æ—¶é¢åº¦ï¼Œè¿™ä¸€æ‰¹å®é™…èƒ½å³æ—¶å‘å‡ºçš„æ¡æ•° */
+  /** æŒ‰æ¿å½“å³æ—¶ä¸Šé™ä¸å°Ÿæ—¶å¢›å››ï¼Œè¿™ä¸€ä¹™æ—§çš–å¿…é‡å³æ—¶å‘é€çš„æ–‡ç›® */
   sendableInstant: number;
-  /** å¤Ÿæ ¼ã€Œæ”’æ‰¹ã€çš„æ€»æ¡æ•°ï¼ˆå·²å«è¢«å³æ—¶ä¸Šé™æŒ¤è¿‡æ¥çš„éƒ¨åˆ†ï¼‰ */
+  /** å¤§æ¨¹ã€Œæ’Ræ‰¹ã€çš„æ¡æ•°ï¼ˆå·²è¢«ä¸Šæµ‹è¯•å³æ—¶ä¸Šé™æŒ¤è¿‡æ¥çš„éƒ¨åˆ†ï¼‰ */
   batchTotal: number;
-  /** è¢«å³æ—¶ä¸Šé™æŒ¤è¿›æ”’æ‰¹é˜Ÿåˆ—çš„æ¡æ•° */
+  /** è¿›ç¨‹é‡åˆ†å³æ—¶ä¸Šé™ä¹Ÿç®—è¿›å¤œï¼Œå·²æ¨é€çš„è¡Œï¼Œæœ‰ä¸€æ®µæ—¶ä¸èƒ½è¢«åˆ‡å¼€ */
   deferred: number;
-  /** æœ¬å°æ—¶å·²æ¨æ¡æ•° */
+  /** æœ¬å°æ—¶å·²æ¨é€æ·²ç»™å‡ºå’Œå‘é€ç®—äºº */
   usedThisHour: number;
   caps: { maxPerInstant: number; maxPerHour: number; maxPerBatch: number; batchIntervalMin: number; budget: number };
   rejectedBy: {
     blocked: number;
-    duplicate: number;
+    duplicate: 0,
     stale: number;
     source: number;
     lang: number;
@@ -1656,22 +864,22 @@ export function previewPush(limit = 6): {
     obtain: string | null;
     expires_at: string | null;
     pushed_at: string | null;
-published_at: string | null;
+    published_at: string | null;
     ai: string | null;
     canonical_id: number | null;
   }>(
     `SELECT id, source_id, title, summary, url, category, kind, score, codes, price, is_free, obtain, expires_at, pushed_at, published_at, ai, canonical_id
      FROM items WHERE status = 'active' AND pushed_at IS NULL AND COALESCE(published_at, first_seen_at) >= ?
-     ORDER BY score DESC LIMIT 180`,
+     ORDER BY score DESC LIMIT 180`,(®G«
     new Date(Date.now() - lookbackHours * 3_600_000).toISOString(),
   );
 
   const instant: string[] = [];
   const batch: string[] = [];
   let matched = 0;
-  /** å»é‡åçœŸæ­£å¤Ÿæ ¼ã€Œå³æ—¶ã€çš„æ¡æ•°ï¼ˆä¸å—å±•ç¤ºæ¡æ•°é™åˆ¶ï¼‰ */
+  /** åƒ®é‡å§çœ§æ¡æ˜Ÿæ€¯ã€Œå³æ—¶ã€çš„æ€»æ¡æ•°ï¼ˆä¸å«å•ç‹¬æš´éœ²çš„æ¡æ•°ï¼‰ */
   let instantTotal = 0;
-  /** å»é‡åå¤Ÿæ ¼ã€Œæ”’æ‰¹ã€çš„æ¡æ•°ï¼ˆå«è¢«å³æ—¶ä¸Šé™æŒ¤è¿‡æ¥çš„éƒ¨åˆ†ï¼Œæœ«å°¾å†è¡¥ï¼‰ */
+  /** æ»é‡åæ—©æ‹¼ã€Œé«˜åˆ†ï¼ˆæŒ‰é‡åŒæ¨è¿‡æ¥çš„å…¬å¼€ç‚¹ï¼Œæ–°é‡å‘ï¼Œå››æ™‚å››æ™‚çš„å‡ æ·±ï¼Œä¸å½“å…³åŠ ä¸€æ¡çš„ã€æŠŠæ¥çš„ã€ */
   let batchTotal = 0;
   const rejectedBy = {
     blocked: 0,
@@ -1698,7 +906,7 @@ published_at: string | null;
     if (deduper?.isDuplicate(r)) {
       rejectedBy.duplicate += 1;
       continue;
-}
+    }
     // é›¶æˆæœ¬å¤ç”¨ AI è¯­ä¹‰å»é‡è½åº“çš„èšç±»é”®ï¼šåŒç°‡å·²æ¨é€è¿‡çš„æ¡ç›®åœ¨é¢„è§ˆé‡Œä¹Ÿå¦‚å®æ˜¾ç¤ºä¸ºé‡å¤
     if (r.canonical_id != null) {
       const pushedSibling = get<{ id: number }>(
